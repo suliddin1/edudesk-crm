@@ -18,11 +18,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MigrationRunnerTest {
 
     @Test
-    void appliesV1CoreSchemaIdempotently(@TempDir Path tempDir) throws Exception {
+    void appliesAllMigrationsIdempotently(@TempDir Path tempDir) throws Exception {
         DatabaseManager db = DatabaseManager.forFile(tempDir.resolve("migration_test.db"));
         MigrationRunner runner = new MigrationRunner(db);
 
-        assertEquals(1, runner.migrate());
+        assertEquals(2, runner.migrate());
         assertEquals(0, runner.migrate(), "Re-running migrations must be a no-op");
 
         Set<String> tables = new HashSet<>();
@@ -43,7 +43,17 @@ class MigrationRunnerTest {
                 "teachers",
                 "study_groups",
                 "students",
-                "group_enrollments"
+                "group_enrollments",
+                "schedules",
+                "attendance",
+                "payments",
+                "payroll",
+                "exams",
+                "exam_results",
+                "leads",
+                "lead_activities",
+                "notifications",
+                "messages"
         )));
     }
 
