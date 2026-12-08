@@ -1,5 +1,6 @@
 package az.edudesk.db;
 
+import az.edudesk.security.PasswordHasher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,13 +49,13 @@ public final class DatabaseSeeder {
 
                 long adminUserId = insertAndGetId(conn,
                         "INSERT INTO users (branch_id, full_name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?, ?)",
-                        mainBranchId, "Nihad Məmmədov", "admin@edudesk.az", "+994503001122", "SEED_PENDING_HASH", "ADMIN");
+                        mainBranchId, "Nihad Məmmədov", "admin@edudesk.az", "+994503001122", PasswordHasher.hash("admin123"), "ADMIN");
                 long teacherUserId = insertAndGetId(conn,
                         "INSERT INTO users (branch_id, full_name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?, ?)",
-                        mainBranchId, "Aynur Əliyeva", "aynur.aliyeva@edudesk.az", "+994554002233", "SEED_PENDING_HASH", "TEACHER");
+                        mainBranchId, "Aynur Əliyeva", "aynur.aliyeva@edudesk.az", "+994554002233", PasswordHasher.hash("teacher123"), "TEACHER");
                 long parentUserId = insertAndGetId(conn,
                         "INSERT INTO users (branch_id, full_name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?, ?)",
-                        mainBranchId, "Rəşad Həsənov", "reshad.hasanov@mail.az", "+994505003344", "SEED_PENDING_HASH", "PARENT");
+                        mainBranchId, "Rəşad Həsənov", "reshad.hasanov@mail.az", "+994505003344", PasswordHasher.hash("parent123"), "PARENT");
 
                 long javaSubjectId = insertAndGetId(conn,
                         "INSERT INTO subjects (branch_id, name, description, monthly_fee_azn) VALUES (?, ?, ?, ?)",
