@@ -2,6 +2,8 @@ package az.edudesk.ui;
 
 import az.edudesk.config.BrandConfig;
 import az.edudesk.config.I18n;
+import az.edudesk.model.User;
+import az.edudesk.security.SessionManager;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -16,21 +18,28 @@ import javafx.scene.layout.VBox;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * Primary desktop workspace shell with sidebar navigation, top bar,
- * live AZ/EN language switcher, and dynamic module viewport.
+ * Primary desktop workspace shell with RBAC-filtered sidebar navigation, top bar,
+ * live AZ/EN language switcher, user badge, and logout support.
  */
 public class MainShell extends BorderPane {
 
+    private final SessionManager sessionManager;
+    private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label pageTitle = new Label();
     private final Label brandSubtitle = new Label();
     private final Label branchBadge = new Label();
+    private final Button logoutButton = new Button();
     private final VBox contentHost = new VBox();
     private NavItem activeItem = NavItem.DASHBOARD;
 
-    public MainShell() {
+    public MainShell(SessionManager sessionManager, Runnable onLogout) {
+        this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
+        this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
+
         setLeft(buildSidebar());
         setTop(buildTopbar());
 
@@ -60,6 +69,9 @@ public class MainShell extends BorderPane {
         sidebar.getChildren().add(headerBox);
 
         for (NavItem item : NavItem.values()) {
+            if (!sessionManager.canAccess(item)) {
+                continue;
+            }
             Button btn = new Button(I18n.t(item.getI18nKey()));
             btn.getStyleClass().add("nav-button");
             btn.setMaxWidth(Double.MAX_VALUE);
@@ -68,6 +80,15 @@ public class MainShell extends BorderPane {
             sidebar.getChildren().add(btn);
         }
 
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, Priority.ALWAYS);
+
+        logoutButton.setText(I18n.t("nav.logout"));
+        logoutButton.getStyleClass().add("danger-outline-button");
+        logoutButton.setMaxWidth(Double.MAX_VALUE);
+        logoutButton.setOnAction(e -> onLogout.run());
+
+        sidebar.getChildren().addAll(spacer, logoutButton);
         return sidebar;
     }
 
@@ -84,6 +105,10 @@ public class MainShell extends BorderPane {
         branchBadge.setText(I18n.t("branch.main"));
         branchBadge.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-padding: 6 12; -fx-background-radius: 6; -fx-font-weight: bold;");
 
+        User user = sessionManager.requireCurrentUser();
+        Label userBadge = new Label(user.fullName() + " (" + user.role().name() + ")");
+        userBadge.setStyle("-fx-background-color: #F1F5F9; -fx-text-fill: #334155; -fx-padding: 6 12; -fx-background-radius: 6;");
+
         ComboBox<I18n.Language> langSelector = new ComboBox<>();
         langSelector.getItems().addAll(I18n.Language.values());
         langSelector.setValue(I18n.getLanguage());
@@ -92,11 +117,14 @@ public class MainShell extends BorderPane {
             refreshTexts();
         });
 
-        topbar.getChildren().addAll(pageTitle, spacer, branchBadge, langSelector);
+        topbar.getChildren().addAll(pageTitle, spacer, branchBadge, userBadge, langSelector);
         return topbar;
     }
 
     public void selectModule(NavItem item) {
+        if (!sessionManager.canAccess(item)) {
+            return;
+        }
         this.activeItem = item;
         navButtons.forEach((nav, btn) -> {
             btn.getStyleClass().remove("nav-button-active");
@@ -126,7 +154,8 @@ public class MainShell extends BorderPane {
     private Node buildDashboardOverview() {
         VBox wrapper = new VBox(20);
 
-        Label welcome = new Label(I18n.t("dashboard.welcome", BrandConfig.get().getAppName()));
+        User user = sessionManager.requireCurrentUser();
+        Label welcome = new Label(I18n.t("dashboard.welcome", user.fullName()));
         welcome.setStyle("-fx-font-size: 16px; -fx-text-fill: #334155;");
 
         HBox kpiRow = new HBox(16);
@@ -158,6 +187,7 @@ public class MainShell extends BorderPane {
     private void refreshTexts() {
         brandSubtitle.setText(I18n.t("app.subtitle"));
         branchBadge.setText(I18n.t("branch.main"));
+        logoutButton.setText(I18n.t("nav.logout"));
         navButtons.forEach((nav, btn) -> btn.setText(I18n.t(nav.getI18nKey())));
         selectModule(activeItem);
     }

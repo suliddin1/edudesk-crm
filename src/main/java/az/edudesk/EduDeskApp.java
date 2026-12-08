@@ -1,33 +1,83 @@
 package az.edudesk;
 
 import az.edudesk.config.BrandConfig;
+import az.edudesk.db.DatabaseManager;
+import az.edudesk.db.DatabaseSeeder;
+import az.edudesk.db.MigrationRunner;
+import az.edudesk.repository.UserRepository;
+import az.edudesk.security.SessionManager;
+import az.edudesk.service.AuthService;
+import az.edudesk.ui.LoginView;
 import az.edudesk.ui.MainShell;
 import javafx.application.Application;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
 import java.net.URL;
+import java.sql.SQLException;
 
 /**
  * Main JavaFX desktop application entry point for EduDesk CRM.
+ * Bootstraps SQLite migrations, seeds demo data on first launch, and manages login/workspace scenes.
  */
 public class EduDeskApp extends Application {
 
+    private Stage primaryStage;
+    private SessionManager sessionManager;
+    private AuthService authService;
+
     @Override
     public void start(Stage primaryStage) {
-        MainShell root = new MainShell();
-        Scene scene = new Scene(root, 1280, 800);
-
-        URL css = getClass().getResource("/css/theme.css");
-        if (css != null) {
-            scene.getStylesheets().add(css.toExternalForm());
-        }
+        this.primaryStage = primaryStage;
+        initializeBackend();
 
         primaryStage.setTitle(BrandConfig.get().getAppName() + " — " + BrandConfig.get().getTagline());
         primaryStage.setMinWidth(1024);
         primaryStage.setMinHeight(680);
-        primaryStage.setScene(scene);
+
+        showLoginScene();
         primaryStage.show();
+    }
+
+    private void initializeBackend() {
+        try {
+            DatabaseManager db = DatabaseManager.forDefaultFile();
+            new MigrationRunner(db).migrate();
+            new DatabaseSeeder(db).seedIfEmpty();
+
+            this.sessionManager = new SessionManager();
+            this.authService = new AuthService(new UserRepository(db), sessionManager);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to initialize EduDesk database", e);
+        }
+    }
+
+    private void showLoginScene() {
+        LoginView loginView = new LoginView(authService, user -> showWorkspaceScene());
+        applyScene(loginView);
+    }
+
+    private void showWorkspaceScene() {
+        MainShell shell = new MainShell(sessionManager, () -> {
+            authService.logout();
+            showLoginScene();
+        });
+        applyScene(shell);
+    }
+
+    private void applyScene(Parent root) {
+        Scene scene = primaryStage.getScene();
+        if (scene == null) {
+            scene = new Scene(root, 1280, 800);
+            URL css = getClass().getResource("/css/theme.css");
+            if (css != null) {
+                scene.getStylesheets().add(css.toExternalForm());
+            }
+            primaryStage.setScene(scene);
+        } else {
+            scene.setRoot(root);
+        }
     }
 
     public static void main(String[] args) {
