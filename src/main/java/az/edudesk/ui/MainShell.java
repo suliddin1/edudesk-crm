@@ -4,6 +4,7 @@ import az.edudesk.config.BrandConfig;
 import az.edudesk.config.I18n;
 import az.edudesk.model.User;
 import az.edudesk.security.SessionManager;
+import az.edudesk.service.DashboardService;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -27,6 +28,7 @@ import java.util.Objects;
 public class MainShell extends BorderPane {
 
     private final SessionManager sessionManager;
+    private final DashboardService dashboardService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label pageTitle = new Label();
@@ -36,8 +38,9 @@ public class MainShell extends BorderPane {
     private final VBox contentHost = new VBox();
     private NavItem activeItem = NavItem.DASHBOARD;
 
-    public MainShell(SessionManager sessionManager, Runnable onLogout) {
+    public MainShell(SessionManager sessionManager, DashboardService dashboardService, Runnable onLogout) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
+        this.dashboardService = Objects.requireNonNull(dashboardService, "dashboardService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -139,7 +142,7 @@ public class MainShell extends BorderPane {
 
     private Node renderView(NavItem item) {
         if (item == NavItem.DASHBOARD) {
-            return buildDashboardOverview();
+            return new DashboardView(dashboardService, sessionManager);
         }
         VBox placeholder = new VBox(10);
         placeholder.getStyleClass().add("placeholder-card");
@@ -149,39 +152,6 @@ public class MainShell extends BorderPane {
         desc.setStyle("-fx-text-fill: #64748B;");
         placeholder.getChildren().addAll(title, desc);
         return placeholder;
-    }
-
-    private Node buildDashboardOverview() {
-        VBox wrapper = new VBox(20);
-
-        User user = sessionManager.requireCurrentUser();
-        Label welcome = new Label(I18n.t("dashboard.welcome", user.fullName()));
-        welcome.setStyle("-fx-font-size: 16px; -fx-text-fill: #334155;");
-
-        HBox kpiRow = new HBox(16);
-        kpiRow.getChildren().addAll(
-                buildKpiCard(I18n.t("dashboard.kpi.students"), "0"),
-                buildKpiCard(I18n.t("dashboard.kpi.teachers"), "0"),
-                buildKpiCard(I18n.t("dashboard.kpi.attendance"), "0%"),
-                buildKpiCard(I18n.t("dashboard.kpi.revenue"), BrandConfig.get().formatMoney(0.0))
-        );
-
-        wrapper.getChildren().addAll(welcome, kpiRow);
-        return wrapper;
-    }
-
-    private VBox buildKpiCard(String label, String value) {
-        VBox card = new VBox(6);
-        card.getStyleClass().add("kpi-card");
-        HBox.setHgrow(card, Priority.ALWAYS);
-
-        Label lbl = new Label(label);
-        lbl.getStyleClass().add("kpi-label");
-        Label val = new Label(value);
-        val.getStyleClass().add("kpi-value");
-
-        card.getChildren().addAll(lbl, val);
-        return card;
     }
 
     private void refreshTexts() {

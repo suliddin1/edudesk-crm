@@ -139,3 +139,36 @@
     -fx-font-size: 12px;
 }
 
+.panel-card {
+    -fx-background-color: -ed-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -ed-border;
+    -fx-border-radius: 12;
+    -fx-padding: 18 20 18 20;
+    -fx-spacing: 12;
+}
+
+.section-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ed-text;
+}
+
+.list-item-row {
+    -fx-background-color: #F8FAFC;
+    -fx-background-radius: 8;
+    -fx-border-color: #E2E8F0;
+    -fx-border-radius: 8;
+    -fx-padding: 10 12 10 12;
+}
+
+.badge-pill {
+    -fx-background-color: #DBEAFE;
+    -fx-text-fill: #1E40AF;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 8 3 8;
+    -fx-background-radius: 999;
+}
+
+
