@@ -2,8 +2,11 @@ package az.edudesk.ui;
 
 import az.edudesk.config.BrandConfig;
 import az.edudesk.config.I18n;
+import az.edudesk.model.Branch;
+import az.edudesk.model.Role;
 import az.edudesk.model.User;
 import az.edudesk.security.SessionManager;
+import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -16,31 +19,43 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 
+import java.sql.SQLException;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Primary desktop workspace shell with RBAC-filtered sidebar navigation, top bar,
- * live AZ/EN language switcher, user badge, and logout support.
+ * Primary desktop workspace shell with RBAC-filtered sidebar navigation, live multi-branch
+ * selector, AZ/EN language switcher, user badge, and logout support.
  */
 public class MainShell extends BorderPane {
 
     private final SessionManager sessionManager;
     private final DashboardService dashboardService;
+    private final BranchService branchService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
+    private final Label brandTitle = new Label();
     private final Label pageTitle = new Label();
     private final Label brandSubtitle = new Label();
-    private final Label branchBadge = new Label();
+    private final ComboBox<Branch> branchSelector = new ComboBox<>();
     private final Button logoutButton = new Button();
     private final VBox contentHost = new VBox();
     private NavItem activeItem = NavItem.DASHBOARD;
+    private boolean updatingBranchSelector = false;
 
-    public MainShell(SessionManager sessionManager, DashboardService dashboardService, Runnable onLogout) {
+    public MainShell(
+            SessionManager sessionManager,
+            DashboardService dashboardService,
+            BranchService branchService,
+            Runnable onLogout
+    ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
         this.dashboardService = Objects.requireNonNull(dashboardService, "dashboardService must not be null");
+        this.branchService = Objects.requireNonNull(branchService, "branchService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -52,6 +67,7 @@ public class MainShell extends BorderPane {
         scrollPane.setStyle("-fx-background-color: transparent; -fx-background: #F8FAFC;");
         setCenter(scrollPane);
 
+        reloadBranches();
         selectModule(NavItem.DASHBOARD);
     }
 
@@ -60,7 +76,7 @@ public class MainShell extends BorderPane {
         sidebar.getStyleClass().add("sidebar");
         sidebar.setPrefWidth(240);
 
-        Label brandTitle = new Label(BrandConfig.get().getAppName());
+        brandTitle.setText(BrandConfig.get().getAppName());
         brandTitle.getStyleClass().add("brand-title");
 
         brandSubtitle.setText(I18n.t("app.subtitle"));
@@ -105,10 +121,34 @@ public class MainShell extends BorderPane {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        branchBadge.setText(I18n.t("branch.main"));
-        branchBadge.setStyle("-fx-background-color: #EFF6FF; -fx-text-fill: #1D4ED8; -fx-padding: 6 12; -fx-background-radius: 6; -fx-font-weight: bold;");
+        branchSelector.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Branch branch) {
+                return branch == null ? "" : branch.name();
+            }
 
+            @Override
+            public Branch fromString(String string) {
+                return null;
+            }
+        });
         User user = sessionManager.requireCurrentUser();
+        branchSelector.setDisable(user.role() != Role.ADMIN);
+        branchSelector.setOnAction(e -> {
+            if (updatingBranchSelector) {
+                return;
+            }
+            Branch selected = branchSelector.getValue();
+            if (selected != null && selected.id() != sessionManager.getActiveBranchId()) {
+                try {
+                    branchService.switchActiveBranch(selected.id());
+                    selectModule(activeItem);
+                } catch (Exception ignored) {
+                    reloadBranches();
+                }
+            }
+        });
+
         Label userBadge = new Label(user.fullName() + " (" + user.role().name() + ")");
         userBadge.setStyle("-fx-background-color: #F1F5F9; -fx-text-fill: #334155; -fx-padding: 6 12; -fx-background-radius: 6;");
 
@@ -120,8 +160,25 @@ public class MainShell extends BorderPane {
             refreshTexts();
         });
 
-        topbar.getChildren().addAll(pageTitle, spacer, branchBadge, userBadge, langSelector);
+        topbar.getChildren().addAll(pageTitle, spacer, branchSelector, userBadge, langSelector);
         return topbar;
+    }
+
+    private void reloadBranches() {
+        updatingBranchSelector = true;
+        try {
+            List<Branch> branches = branchService.listAccessibleBranches();
+            branchSelector.getItems().setAll(branches);
+            long activeId = sessionManager.getActiveBranchId();
+            branches.stream()
+                    .filter(b -> b.id() == activeId)
+                    .findFirst()
+                    .ifPresent(branchSelector::setValue);
+        } catch (SQLException ignored) {
+            branchSelector.getItems().clear();
+        } finally {
+            updatingBranchSelector = false;
+        }
     }
 
     public void selectModule(NavItem item) {
@@ -144,6 +201,12 @@ public class MainShell extends BorderPane {
         if (item == NavItem.DASHBOARD) {
             return new DashboardView(dashboardService, sessionManager);
         }
+        if (item == NavItem.SETTINGS) {
+            return new SettingsView(branchService, () -> {
+                brandTitle.setText(BrandConfig.get().getAppName());
+                reloadBranches();
+            });
+        }
         VBox placeholder = new VBox(10);
         placeholder.getStyleClass().add("placeholder-card");
         Label title = new Label(I18n.t(item.getI18nKey()));
@@ -155,8 +218,8 @@ public class MainShell extends BorderPane {
     }
 
     private void refreshTexts() {
+        brandTitle.setText(BrandConfig.get().getAppName());
         brandSubtitle.setText(I18n.t("app.subtitle"));
-        branchBadge.setText(I18n.t("branch.main"));
         logoutButton.setText(I18n.t("nav.logout"));
         navButtons.forEach((nav, btn) -> btn.setText(I18n.t(nav.getI18nKey())));
         selectModule(activeItem);

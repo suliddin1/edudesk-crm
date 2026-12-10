@@ -4,10 +4,12 @@ import az.edudesk.config.BrandConfig;
 import az.edudesk.db.DatabaseManager;
 import az.edudesk.db.DatabaseSeeder;
 import az.edudesk.db.MigrationRunner;
+import az.edudesk.repository.BranchRepository;
 import az.edudesk.repository.DashboardRepository;
 import az.edudesk.repository.UserRepository;
 import az.edudesk.security.SessionManager;
 import az.edudesk.service.AuthService;
+import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
 import az.edudesk.ui.LoginView;
 import az.edudesk.ui.MainShell;
@@ -29,6 +31,7 @@ public class EduDeskApp extends Application {
     private SessionManager sessionManager;
     private AuthService authService;
     private DashboardService dashboardService;
+    private BranchService branchService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -52,6 +55,7 @@ public class EduDeskApp extends Application {
             this.sessionManager = new SessionManager();
             this.authService = new AuthService(new UserRepository(db), sessionManager);
             this.dashboardService = new DashboardService(new DashboardRepository(db));
+            this.branchService = new BranchService(new BranchRepository(db), sessionManager);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -63,7 +67,7 @@ public class EduDeskApp extends Application {
     }
 
     private void showWorkspaceScene() {
-        MainShell shell = new MainShell(sessionManager, dashboardService, () -> {
+        MainShell shell = new MainShell(sessionManager, dashboardService, branchService, () -> {
             authService.logout();
             showLoginScene();
         });
