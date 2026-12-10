@@ -8,6 +8,7 @@ import az.edudesk.model.User;
 import az.edudesk.security.SessionManager;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
+import az.edudesk.service.StudentService;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -36,6 +37,7 @@ public class MainShell extends BorderPane {
     private final SessionManager sessionManager;
     private final DashboardService dashboardService;
     private final BranchService branchService;
+    private final StudentService studentService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -51,11 +53,13 @@ public class MainShell extends BorderPane {
             SessionManager sessionManager,
             DashboardService dashboardService,
             BranchService branchService,
+            StudentService studentService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
         this.dashboardService = Objects.requireNonNull(dashboardService, "dashboardService must not be null");
         this.branchService = Objects.requireNonNull(branchService, "branchService must not be null");
+        this.studentService = Objects.requireNonNull(studentService, "studentService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -200,6 +204,9 @@ public class MainShell extends BorderPane {
     private Node renderView(NavItem item) {
         if (item == NavItem.DASHBOARD) {
             return new DashboardView(dashboardService, sessionManager);
+        }
+        if (item == NavItem.STUDENTS) {
+            return new StudentsView(studentService);
         }
         if (item == NavItem.SETTINGS) {
             return new SettingsView(branchService, () -> {
