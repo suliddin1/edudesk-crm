@@ -34,9 +34,15 @@ public class StudentsView extends VBox {
     private final TableView<Student> table = new TableView<>();
     private final Label statusBanner = new Label();
     private final VBox addFormCard = new VBox(12);
+    private final StudentProfilePane profilePane;
 
     public StudentsView(StudentService studentService) {
         this.studentService = Objects.requireNonNull(studentService, "studentService must not be null");
+        this.profilePane = new StudentProfilePane(
+                studentService,
+                this::reloadTable,
+                msg -> showBanner(msg, false)
+        );
         setSpacing(16);
 
         statusBanner.setVisible(false);
@@ -46,7 +52,19 @@ public class StudentsView extends VBox {
         buildAddForm();
         configureTable();
 
-        getChildren().addAll(toolbar, statusBanner, addFormCard, table);
+        HBox.setHgrow(table, Priority.ALWAYS);
+        HBox mainSplit = new HBox(16, table, profilePane);
+        mainSplit.setFillHeight(true);
+
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, selected) -> {
+            if (selected != null) {
+                profilePane.loadStudent(selected.id());
+            } else {
+                profilePane.showEmptyState();
+            }
+        });
+
+        getChildren().addAll(toolbar, statusBanner, addFormCard, mainSplit);
         reloadTable();
     }
 
