@@ -60,4 +60,17 @@ class StudentRepositoryTest {
         assertTrue(repository.update(edited));
         assertEquals(20.0, repository.findById(created.id()).orElseThrow().monthlyDiscountPct());
     }
+
+    @Test
+    void loadsAggregatedStudentProfileWithGroupsPaymentsAttendanceAndExams() throws Exception {
+        az.edudesk.model.StudentProfile profile = repository.loadStudentProfile(1L).orElseThrow();
+
+        assertEquals("Murad Həsənov", profile.student().fullName());
+        assertEquals(List.of("JAVA-2026-A"), profile.enrolledGroups());
+        assertEquals(252.0, profile.totalPaidAzn());
+        assertEquals(1, profile.attendedLessons());
+        assertEquals(1, profile.totalLessons());
+        assertEquals(100.0, profile.attendanceRatePct());
+        assertEquals(92.0, profile.averageExamPct());
+    }
 }

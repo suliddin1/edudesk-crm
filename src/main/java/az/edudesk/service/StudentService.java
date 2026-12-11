@@ -2,11 +2,15 @@ package az.edudesk.service;
 
 import az.edudesk.model.Role;
 import az.edudesk.model.Student;
+import az.edudesk.model.StudentProfile;
 import az.edudesk.model.StudentStatus;
 import az.edudesk.model.User;
 import az.edudesk.repository.StudentRepository;
 import az.edudesk.security.SessionManager;
+import az.edudesk.util.QrCodeGenerator;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
@@ -31,6 +35,16 @@ public final class StudentService {
 
     public Optional<Student> findByQrToken(String qrToken) throws SQLException {
         return studentRepository.findByQrToken(qrToken);
+    }
+
+    public Optional<StudentProfile> getStudentProfile(long studentId) throws SQLException {
+        return studentRepository.loadStudentProfile(studentId);
+    }
+
+    public Path exportStudentQrBadge(long studentId, Path targetFile) throws SQLException, IOException {
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new IllegalArgumentException("Student not found: " + studentId));
+        return QrCodeGenerator.savePng(student.qrToken(), 300, targetFile);
     }
 
     public boolean canManageStudents() {

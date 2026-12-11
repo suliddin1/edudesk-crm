@@ -184,6 +184,96 @@ public final class StudentRepository {
         }
     }
 
+    public Optional<az.edudesk.model.StudentProfile> loadStudentProfile(long studentId) throws SQLException {
+        Optional<Student> studentOpt = findById(studentId);
+        if (studentOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        try (Connection conn = databaseManager.getConnection()) {
+            List<String> groups = queryEnrolledGroups(conn, studentId);
+            double totalPaid = queryTotalPaid(conn, studentId);
+            int[] attendanceCounts = queryAttendanceCounts(conn, studentId);
+            int attended = attendanceCounts[0];
+            int total = attendanceCounts[1];
+            double rate = total == 0 ? 0.0 : Math.round((attended * 1000.0) / total) / 10.0;
+            Double avgExam = queryAverageExamPct(conn, studentId);
+
+            return Optional.of(new az.edudesk.model.StudentProfile(
+                    studentOpt.get(), groups, totalPaid, attended, total, rate, avgExam
+            ));
+        }
+    }
+
+    private List<String> queryEnrolledGroups(Connection conn, long studentId) throws SQLException {
+        List<String> groups = new ArrayList<>();
+        String sql = """
+                SELECT g.name
+                FROM group_enrollments ge
+                JOIN study_groups g ON g.id = ge.group_id
+                WHERE ge.student_id = ? AND ge.is_active = 1
+                ORDER BY g.name ASC
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    groups.add(rs.getString("name"));
+                }
+            }
+        }
+        return groups;
+    }
+
+    private double queryTotalPaid(Connection conn, long studentId) throws SQLException {
+        String sql = "SELECT COALESCE(SUM(amount_azn), 0.0) FROM payments WHERE student_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Math.round(rs.getDouble(1) * 100.0) / 100.0 : 0.0;
+            }
+        }
+    }
+
+    private int[] queryAttendanceCounts(Connection conn, long studentId) throws SQLException {
+        String sql = """
+                SELECT
+                    SUM(CASE WHEN status IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END) AS attended,
+                    COUNT(*) AS total
+                FROM attendance
+                WHERE student_id = ?
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new int[]{rs.getInt("attended"), rs.getInt("total")};
+                }
+                return new int[]{0, 0};
+            }
+        }
+    }
+
+    private Double queryAverageExamPct(Connection conn, long studentId) throws SQLException {
+        String sql = """
+                SELECT AVG((er.score / e.max_score) * 100.0) AS avg_pct
+                FROM exam_results er
+                JOIN exams e ON e.id = er.exam_id
+                WHERE er.student_id = ?
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    double val = rs.getDouble("avg_pct");
+                    if (!rs.wasNull()) {
+                        return Math.round(val * 10.0) / 10.0;
+                    }
+                }
+                return null;
+            }
+        }
+    }
+
     private Student mapRow(ResultSet rs) throws SQLException {
         long rawUserId = rs.getLong("user_id");
         Long userId = rs.wasNull() ? null : rawUserId;

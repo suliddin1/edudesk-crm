@@ -62,4 +62,18 @@ class StudentServiceTest {
                 "Unauthorized", null, null, null, "+994500000000", 0.0, null
         ));
     }
+
+    @Test
+    void loadsProfileAndExportsDecodableQrBadge(@TempDir Path outDir) throws Exception {
+        authService.login("admin@edudesk.az", "admin123");
+        az.edudesk.model.StudentProfile profile = studentService.getStudentProfile(1L).orElseThrow();
+        assertEquals(252.0, profile.totalPaidAzn());
+
+        Path png = studentService.exportStudentQrBadge(1L, outDir.resolve("murad_qr.png"));
+        assertTrue(java.nio.file.Files.exists(png));
+        byte[] bytes = java.nio.file.Files.readAllBytes(png);
+        assertTrue(bytes.length > 100);
+        assertEquals((byte) 0x89, bytes[0]);
+        assertEquals((byte) 0x50, bytes[1]);
+    }
 }
