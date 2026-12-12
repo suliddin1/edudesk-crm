@@ -28,5 +28,17 @@ public record Teacher(
             throw new IllegalArgumentException("salaryRate must be non-negative");
         }
         salaryType = Objects.requireNonNullElse(salaryType, SalaryType.FIXED);
+        if (salaryType == SalaryType.PERCENTAGE && salaryRate > 100.0) {
+            throw new IllegalArgumentException("Percentage salaryRate must not exceed 100");
+        }
+    }
+
+    public double estimateMonthlyPay(int weeklyLessonSlots, double assignedGroupsMonthlyRevenueAzn) {
+        double raw = switch (salaryType) {
+            case FIXED -> salaryRate;
+            case HOURLY -> salaryRate * Math.max(0, weeklyLessonSlots) * 4.0;
+            case PERCENTAGE -> Math.max(0.0, assignedGroupsMonthlyRevenueAzn) * (salaryRate / 100.0);
+        };
+        return Math.round(raw * 100.0) / 100.0;
     }
 }
