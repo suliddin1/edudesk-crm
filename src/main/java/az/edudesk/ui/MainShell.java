@@ -6,6 +6,7 @@ import az.edudesk.model.Branch;
 import az.edudesk.model.Role;
 import az.edudesk.model.User;
 import az.edudesk.security.SessionManager;
+import az.edudesk.service.AcademicService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
 import az.edudesk.service.StudentService;
@@ -40,6 +41,7 @@ public class MainShell extends BorderPane {
     private final BranchService branchService;
     private final StudentService studentService;
     private final TeacherService teacherService;
+    private final AcademicService academicService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -57,6 +59,7 @@ public class MainShell extends BorderPane {
             BranchService branchService,
             StudentService studentService,
             TeacherService teacherService,
+            AcademicService academicService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
@@ -64,6 +67,7 @@ public class MainShell extends BorderPane {
         this.branchService = Objects.requireNonNull(branchService, "branchService must not be null");
         this.studentService = Objects.requireNonNull(studentService, "studentService must not be null");
         this.teacherService = Objects.requireNonNull(teacherService, "teacherService must not be null");
+        this.academicService = Objects.requireNonNull(academicService, "academicService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -214,6 +218,9 @@ public class MainShell extends BorderPane {
         }
         if (item == NavItem.TEACHERS) {
             return new TeachersView(teacherService);
+        }
+        if (item == NavItem.GROUPS) {
+            return new GroupsAndRoomsView(academicService, teacherService, studentService);
         }
         if (item == NavItem.SETTINGS) {
             return new SettingsView(branchService, () -> {

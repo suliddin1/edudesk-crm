@@ -4,12 +4,14 @@ import az.edudesk.config.BrandConfig;
 import az.edudesk.db.DatabaseManager;
 import az.edudesk.db.DatabaseSeeder;
 import az.edudesk.db.MigrationRunner;
+import az.edudesk.repository.AcademicRepository;
 import az.edudesk.repository.BranchRepository;
 import az.edudesk.repository.DashboardRepository;
 import az.edudesk.repository.StudentRepository;
 import az.edudesk.repository.TeacherRepository;
 import az.edudesk.repository.UserRepository;
 import az.edudesk.security.SessionManager;
+import az.edudesk.service.AcademicService;
 import az.edudesk.service.AuthService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
@@ -38,6 +40,7 @@ public class EduDeskApp extends Application {
     private BranchService branchService;
     private StudentService studentService;
     private TeacherService teacherService;
+    private AcademicService academicService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -64,6 +67,7 @@ public class EduDeskApp extends Application {
             this.branchService = new BranchService(new BranchRepository(db), sessionManager);
             this.studentService = new StudentService(new StudentRepository(db), sessionManager);
             this.teacherService = new TeacherService(new TeacherRepository(db), sessionManager);
+            this.academicService = new AcademicService(new AcademicRepository(db), sessionManager);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -75,10 +79,13 @@ public class EduDeskApp extends Application {
     }
 
     private void showWorkspaceScene() {
-        MainShell shell = new MainShell(sessionManager, dashboardService, branchService, studentService, teacherService, () -> {
-            authService.logout();
-            showLoginScene();
-        });
+        MainShell shell = new MainShell(
+                sessionManager, dashboardService, branchService, studentService, teacherService, academicService,
+                () -> {
+                    authService.logout();
+                    showLoginScene();
+                }
+        );
         applyScene(shell);
     }
 
