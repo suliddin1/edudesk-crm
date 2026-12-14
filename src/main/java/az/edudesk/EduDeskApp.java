@@ -7,6 +7,7 @@ import az.edudesk.db.MigrationRunner;
 import az.edudesk.repository.AcademicRepository;
 import az.edudesk.repository.BranchRepository;
 import az.edudesk.repository.DashboardRepository;
+import az.edudesk.repository.ScheduleRepository;
 import az.edudesk.repository.StudentRepository;
 import az.edudesk.repository.TeacherRepository;
 import az.edudesk.repository.UserRepository;
@@ -15,6 +16,7 @@ import az.edudesk.service.AcademicService;
 import az.edudesk.service.AuthService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
+import az.edudesk.service.ScheduleService;
 import az.edudesk.service.StudentService;
 import az.edudesk.service.TeacherService;
 import az.edudesk.ui.LoginView;
@@ -41,6 +43,7 @@ public class EduDeskApp extends Application {
     private StudentService studentService;
     private TeacherService teacherService;
     private AcademicService academicService;
+    private ScheduleService scheduleService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -68,6 +71,7 @@ public class EduDeskApp extends Application {
             this.studentService = new StudentService(new StudentRepository(db), sessionManager);
             this.teacherService = new TeacherService(new TeacherRepository(db), sessionManager);
             this.academicService = new AcademicService(new AcademicRepository(db), sessionManager);
+            this.scheduleService = new ScheduleService(new ScheduleRepository(db), sessionManager);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
