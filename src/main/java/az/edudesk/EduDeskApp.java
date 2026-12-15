@@ -84,7 +84,8 @@ public class EduDeskApp extends Application {
 
     private void showWorkspaceScene() {
         MainShell shell = new MainShell(
-                sessionManager, dashboardService, branchService, studentService, teacherService, academicService,
+                sessionManager, dashboardService, branchService, studentService,
+                teacherService, academicService, scheduleService,
                 () -> {
                     authService.logout();
                     showLoginScene();

@@ -9,6 +9,7 @@ import az.edudesk.security.SessionManager;
 import az.edudesk.service.AcademicService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
+import az.edudesk.service.ScheduleService;
 import az.edudesk.service.StudentService;
 import az.edudesk.service.TeacherService;
 import javafx.geometry.Pos;
@@ -42,6 +43,7 @@ public class MainShell extends BorderPane {
     private final StudentService studentService;
     private final TeacherService teacherService;
     private final AcademicService academicService;
+    private final ScheduleService scheduleService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -60,6 +62,7 @@ public class MainShell extends BorderPane {
             StudentService studentService,
             TeacherService teacherService,
             AcademicService academicService,
+            ScheduleService scheduleService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
@@ -68,6 +71,7 @@ public class MainShell extends BorderPane {
         this.studentService = Objects.requireNonNull(studentService, "studentService must not be null");
         this.teacherService = Objects.requireNonNull(teacherService, "teacherService must not be null");
         this.academicService = Objects.requireNonNull(academicService, "academicService must not be null");
+        this.scheduleService = Objects.requireNonNull(scheduleService, "scheduleService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -221,6 +225,9 @@ public class MainShell extends BorderPane {
         }
         if (item == NavItem.GROUPS) {
             return new GroupsAndRoomsView(academicService, teacherService, studentService);
+        }
+        if (item == NavItem.SCHEDULE) {
+            return new ScheduleView(scheduleService, academicService, teacherService);
         }
         if (item == NavItem.SETTINGS) {
             return new SettingsView(branchService, () -> {
