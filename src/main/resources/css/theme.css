@@ -171,4 +171,31 @@
     -fx-background-radius: 999;
 }
 
+.day-column {
+    -fx-background-color: -ed-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -ed-border;
+    -fx-border-radius: 10;
+    -fx-padding: 12;
+    -fx-spacing: 8;
+}
+
+.day-header {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ed-text;
+    -fx-padding: 0 0 6 0;
+    -fx-border-color: transparent transparent -ed-border transparent;
+}
+
+.lesson-card {
+    -fx-background-color: #EFF6FF;
+    -fx-background-radius: 8;
+    -fx-border-color: #BFDBFE;
+    -fx-border-radius: 8;
+    -fx-padding: 10;
+    -fx-spacing: 4;
+}
+
+
 
