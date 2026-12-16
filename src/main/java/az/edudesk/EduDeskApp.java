@@ -18,6 +18,7 @@ import az.edudesk.service.AttendanceService;
 import az.edudesk.service.AuthService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
+import az.edudesk.service.QrCheckInService;
 import az.edudesk.service.ScheduleService;
 import az.edudesk.service.StudentService;
 import az.edudesk.service.TeacherService;
@@ -47,6 +48,7 @@ public class EduDeskApp extends Application {
     private AcademicService academicService;
     private ScheduleService scheduleService;
     private AttendanceService attendanceService;
+    private QrCheckInService qrCheckInService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -68,14 +70,18 @@ public class EduDeskApp extends Application {
             new DatabaseSeeder(db).seedIfEmpty();
 
             this.sessionManager = new SessionManager();
+            StudentRepository studentRepository = new StudentRepository(db);
+            AttendanceRepository attendanceRepository = new AttendanceRepository(db);
+
             this.authService = new AuthService(new UserRepository(db), sessionManager);
             this.dashboardService = new DashboardService(new DashboardRepository(db));
             this.branchService = new BranchService(new BranchRepository(db), sessionManager);
-            this.studentService = new StudentService(new StudentRepository(db), sessionManager);
+            this.studentService = new StudentService(studentRepository, sessionManager);
             this.teacherService = new TeacherService(new TeacherRepository(db), sessionManager);
             this.academicService = new AcademicService(new AcademicRepository(db), sessionManager);
             this.scheduleService = new ScheduleService(new ScheduleRepository(db), sessionManager);
-            this.attendanceService = new AttendanceService(new AttendanceRepository(db), sessionManager);
+            this.attendanceService = new AttendanceService(attendanceRepository, sessionManager);
+            this.qrCheckInService = new QrCheckInService(attendanceRepository, studentRepository, sessionManager);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -90,6 +96,7 @@ public class EduDeskApp extends Application {
         MainShell shell = new MainShell(
                 sessionManager, dashboardService, branchService, studentService,
                 teacherService, academicService, scheduleService, attendanceService,
+                qrCheckInService,
                 () -> {
                     authService.logout();
                     showLoginScene();

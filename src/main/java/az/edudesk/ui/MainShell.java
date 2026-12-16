@@ -10,6 +10,7 @@ import az.edudesk.service.AcademicService;
 import az.edudesk.service.AttendanceService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
+import az.edudesk.service.QrCheckInService;
 import az.edudesk.service.ScheduleService;
 import az.edudesk.service.StudentService;
 import az.edudesk.service.TeacherService;
@@ -46,6 +47,7 @@ public class MainShell extends BorderPane {
     private final AcademicService academicService;
     private final ScheduleService scheduleService;
     private final AttendanceService attendanceService;
+    private final QrCheckInService qrCheckInService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -66,6 +68,7 @@ public class MainShell extends BorderPane {
             AcademicService academicService,
             ScheduleService scheduleService,
             AttendanceService attendanceService,
+            QrCheckInService qrCheckInService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
@@ -76,6 +79,7 @@ public class MainShell extends BorderPane {
         this.academicService = Objects.requireNonNull(academicService, "academicService must not be null");
         this.scheduleService = Objects.requireNonNull(scheduleService, "scheduleService must not be null");
         this.attendanceService = Objects.requireNonNull(attendanceService, "attendanceService must not be null");
+        this.qrCheckInService = Objects.requireNonNull(qrCheckInService, "qrCheckInService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -234,7 +238,7 @@ public class MainShell extends BorderPane {
             return new ScheduleView(scheduleService, academicService, teacherService);
         }
         if (item == NavItem.ATTENDANCE) {
-            return new AttendanceView(attendanceService, academicService);
+            return new AttendanceView(attendanceService, qrCheckInService, academicService);
         }
         if (item == NavItem.SETTINGS) {
             return new SettingsView(branchService, () -> {
