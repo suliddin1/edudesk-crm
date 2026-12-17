@@ -8,6 +8,7 @@ import az.edudesk.repository.AcademicRepository;
 import az.edudesk.repository.AttendanceRepository;
 import az.edudesk.repository.BranchRepository;
 import az.edudesk.repository.DashboardRepository;
+import az.edudesk.repository.PaymentRepository;
 import az.edudesk.repository.ScheduleRepository;
 import az.edudesk.repository.StudentRepository;
 import az.edudesk.repository.TeacherRepository;
@@ -18,6 +19,7 @@ import az.edudesk.service.AttendanceService;
 import az.edudesk.service.AuthService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
+import az.edudesk.service.PaymentService;
 import az.edudesk.service.QrCheckInService;
 import az.edudesk.service.ScheduleService;
 import az.edudesk.service.StudentService;
@@ -49,6 +51,7 @@ public class EduDeskApp extends Application {
     private ScheduleService scheduleService;
     private AttendanceService attendanceService;
     private QrCheckInService qrCheckInService;
+    private PaymentService paymentService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -82,6 +85,7 @@ public class EduDeskApp extends Application {
             this.scheduleService = new ScheduleService(new ScheduleRepository(db), sessionManager);
             this.attendanceService = new AttendanceService(attendanceRepository, sessionManager);
             this.qrCheckInService = new QrCheckInService(attendanceRepository, studentRepository, sessionManager);
+            this.paymentService = new PaymentService(new PaymentRepository(db), studentRepository, sessionManager);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -96,7 +100,7 @@ public class EduDeskApp extends Application {
         MainShell shell = new MainShell(
                 sessionManager, dashboardService, branchService, studentService,
                 teacherService, academicService, scheduleService, attendanceService,
-                qrCheckInService,
+                qrCheckInService, paymentService,
                 () -> {
                     authService.logout();
                     showLoginScene();
