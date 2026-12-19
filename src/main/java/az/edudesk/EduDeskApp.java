@@ -8,6 +8,7 @@ import az.edudesk.repository.AcademicRepository;
 import az.edudesk.repository.AttendanceRepository;
 import az.edudesk.repository.BranchRepository;
 import az.edudesk.repository.DashboardRepository;
+import az.edudesk.repository.DebtRepository;
 import az.edudesk.repository.PaymentRepository;
 import az.edudesk.repository.ScheduleRepository;
 import az.edudesk.repository.StudentRepository;
@@ -19,6 +20,7 @@ import az.edudesk.service.AttendanceService;
 import az.edudesk.service.AuthService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
+import az.edudesk.service.DebtService;
 import az.edudesk.service.PaymentService;
 import az.edudesk.service.QrCheckInService;
 import az.edudesk.service.ScheduleService;
@@ -52,6 +54,7 @@ public class EduDeskApp extends Application {
     private AttendanceService attendanceService;
     private QrCheckInService qrCheckInService;
     private PaymentService paymentService;
+    private DebtService debtService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -86,6 +89,7 @@ public class EduDeskApp extends Application {
             this.attendanceService = new AttendanceService(attendanceRepository, sessionManager);
             this.qrCheckInService = new QrCheckInService(attendanceRepository, studentRepository, sessionManager);
             this.paymentService = new PaymentService(new PaymentRepository(db), studentRepository, sessionManager);
+            this.debtService = new DebtService(new DebtRepository(db), sessionManager);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -100,7 +104,7 @@ public class EduDeskApp extends Application {
         MainShell shell = new MainShell(
                 sessionManager, dashboardService, branchService, studentService,
                 teacherService, academicService, scheduleService, attendanceService,
-                qrCheckInService, paymentService,
+                qrCheckInService, paymentService, debtService,
                 () -> {
                     authService.logout();
                     showLoginScene();

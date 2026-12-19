@@ -2,14 +2,19 @@ package az.edudesk.ui;
 
 import az.edudesk.config.BrandConfig;
 import az.edudesk.config.I18n;
+import az.edudesk.model.DebtOverview;
+import az.edudesk.model.DebtStatus;
 import az.edudesk.model.GroupSummary;
 import az.edudesk.model.MonthlyRevenueSummary;
+import az.edudesk.model.NotificationChannel;
 import az.edudesk.model.PaymentEntry;
 import az.edudesk.model.PaymentMethod;
 import az.edudesk.model.Student;
+import az.edudesk.model.StudentDebtRecord;
 import az.edudesk.model.StudentStatus;
 import az.edudesk.model.TuitionQuote;
 import az.edudesk.service.AcademicService;
+import az.edudesk.service.DebtService;
 import az.edudesk.service.PaymentService;
 import az.edudesk.service.StudentService;
 import az.edudesk.util.ReceiptFormatter;
@@ -18,8 +23,12 @@ import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
 import javafx.print.PrinterJob;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -45,28 +54,33 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Finance & tuition payments desktop view with monthly revenue KPI cards,
- * discounted tuition plan auto-quote form, payment ledger table, and printable/HTML receipt pane.
+ * Finance workspace combining:
+ * 1) Tuition payments ledger, monthly revenue KPIs, discounted auto-quote form, and printable/HTML receipts,
+ * 2) Automated monthly debt tracking, overdue detection, 1-click single/bulk WhatsApp/SMS reminders, and quick pay.
  */
 public class FinanceView extends VBox {
 
     private final PaymentService paymentService;
+    private final DebtService debtService;
     private final StudentService studentService;
     private final AcademicService academicService;
 
-    // KPI values
+    private final TabPane tabPane = new TabPane();
+    private Tab paymentsTab;
+    private Tab debtsTab;
+
+    // Tab 1: Payments KPI values
     private final Label kpiTotalVal = new Label("0.00 AZN");
     private final Label kpiCashVal = new Label("0.00 AZN");
     private final Label kpiCardVal = new Label("0.00 AZN");
     private final Label kpiBankVal = new Label("0.00 AZN");
 
-    // Filters
+    // Tab 1: Payments filters & form
     private final ComboBox<String> monthFilterBox = new ComboBox<>();
     private final ComboBox<PaymentMethod> methodFilterBox = new ComboBox<>();
     private final TextField searchField = new TextField();
     private final Label statusBanner = new Label();
 
-    // Collapsible new payment form
     private final VBox formCard = new VBox(10);
     private final ComboBox<Student> formStudentBox = new ComboBox<>();
     private final ComboBox<GroupSummary> formGroupBox = new ComboBox<>();
@@ -76,35 +90,75 @@ public class FinanceView extends VBox {
     private final TextField formNotesField = new TextField();
     private final Label quoteInfoLabel = new Label();
 
-    // Ledger & Receipt preview
     private final TableView<PaymentEntry> paymentsTable = new TableView<>();
     private final TextArea receiptPreviewArea = new TextArea();
     private final Button printReceiptBtn = new Button();
     private final Button exportHtmlBtn = new Button();
     private PaymentEntry selectedPayment;
 
+    // Tab 2: Debts & Overdue tracking
+    private final Label debtKpiExpectedVal = new Label("0.00 AZN");
+    private final Label debtKpiCollectedVal = new Label("0.00 AZN");
+    private final Label debtKpiOutstandingVal = new Label("0.00 AZN");
+    private final Label debtKpiOverdueCountVal = new Label("0");
+
+    private final TextField debtMonthField = new TextField(YearMonth.now().toString());
+    private final CheckBox debtorsOnlyCheck = new CheckBox();
+    private final CheckBox overdueOnlyCheck = new CheckBox();
+    private final TextField debtSearchField = new TextField();
+    private final ComboBox<NotificationChannel> reminderChannelBox = new ComboBox<>();
+    private final Label debtBanner = new Label();
+    private final TableView<StudentDebtRecord> debtsTable = new TableView<>();
+
     public FinanceView(
             PaymentService paymentService,
+            DebtService debtService,
             StudentService studentService,
             AcademicService academicService
     ) {
         this.paymentService = Objects.requireNonNull(paymentService, "paymentService must not be null");
+        this.debtService = Objects.requireNonNull(debtService, "debtService must not be null");
         this.studentService = Objects.requireNonNull(studentService, "studentService must not be null");
         this.academicService = Objects.requireNonNull(academicService, "academicService must not be null");
 
         setSpacing(14);
-        statusBanner.setVisible(false);
-        statusBanner.setManaged(false);
+        hideBanner(statusBanner);
+        hideBanner(debtBanner);
 
+        paymentsTab = new Tab(I18n.t("finance.tab.payments"), buildPaymentsTab());
+        paymentsTab.setClosable(false);
+
+        debtsTab = new Tab(I18n.t("finance.tab.debts"), buildDebtsTab());
+        debtsTab.setClosable(false);
+
+        tabPane.getTabs().setAll(paymentsTab, debtsTab);
+        tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (newTab == paymentsTab) {
+                reloadPayments();
+            } else if (newTab == debtsTab) {
+                reloadDebts();
+            }
+        });
+        VBox.setVgrow(tabPane, Priority.ALWAYS);
+        getChildren().add(tabPane);
+
+        loadReferenceData();
+        reloadPayments();
+        reloadDebts();
+    }
+
+    // ==================== TAB 1: PAYMENTS & RECEIPTS ====================
+
+    private VBox buildPaymentsTab() {
         HBox kpiRow = buildKpiRow();
         HBox toolbar = buildToolbar();
         buildNewPaymentForm();
         HBox mainSplit = buildMainSplit();
         VBox.setVgrow(mainSplit, Priority.ALWAYS);
 
-        getChildren().addAll(kpiRow, toolbar, statusBanner, formCard, mainSplit);
-        loadReferenceData();
-        reloadPayments();
+        VBox content = new VBox(14, kpiRow, toolbar, statusBanner, formCard, mainSplit);
+        content.setStyle("-fx-padding: 12 0 0 0;");
+        return content;
     }
 
     private HBox buildKpiRow() {
@@ -164,7 +218,7 @@ public class FinanceView extends VBox {
         if (paymentService.canRecordPayments()) {
             Button addBtn = new Button(I18n.t("finance.addToggle"));
             addBtn.getStyleClass().add("primary-button");
-            addBtn.setOnAction(e -> toggleForm());
+            addBtn.setOnAction(e -> setFormVisible(!formCard.isVisible()));
             bar.getChildren().add(addBtn);
         }
         return bar;
@@ -247,7 +301,7 @@ public class FinanceView extends VBox {
         submitBtn.setOnAction(e -> handleRecordPayment());
 
         Button cancelBtn = new Button(I18n.t("schedule.cancelBtn"));
-        cancelBtn.setOnAction(e -> toggleForm());
+        cancelBtn.setOnAction(e -> setFormVisible(false));
 
         HBox actions = new HBox(10, submitBtn, cancelBtn);
         formCard.getChildren().setAll(title, grid, quoteInfoLabel, actions);
@@ -256,7 +310,7 @@ public class FinanceView extends VBox {
     @SuppressWarnings("unchecked")
     private HBox buildMainSplit() {
         paymentsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        paymentsTable.setPrefHeight(420);
+        paymentsTable.setPrefHeight(400);
 
         TableColumn<PaymentEntry, String> rcpCol = new TableColumn<>(I18n.t("finance.col.receipt"));
         rcpCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().receiptNo()));
@@ -283,7 +337,6 @@ public class FinanceView extends VBox {
         tableCard.getStyleClass().add("panel-card");
         HBox.setHgrow(tableCard, Priority.ALWAYS);
 
-        // Receipt preview pane
         Label receiptTitle = new Label(I18n.t("finance.receipt.title"));
         receiptTitle.getStyleClass().add("section-title");
 
@@ -312,6 +365,216 @@ public class FinanceView extends VBox {
         return new HBox(14, tableCard, receiptCard);
     }
 
+    // ==================== TAB 2: DEBTS & OVERDUE PANEL ====================
+
+    @SuppressWarnings("unchecked")
+    private VBox buildDebtsTab() {
+        VBox expectedCard = kpiCard(I18n.t("finance.debt.kpi.expected"), debtKpiExpectedVal, "#0F172A");
+        VBox collectedCard = kpiCard(I18n.t("finance.debt.kpi.collected"), debtKpiCollectedVal, "#047857");
+        VBox outstandingCard = kpiCard(I18n.t("finance.debt.kpi.outstanding"), debtKpiOutstandingVal, "#DC2626");
+        VBox overdueCard = kpiCard(I18n.t("finance.debt.kpi.overdueCount"), debtKpiOverdueCountVal, "#B45309");
+
+        HBox debtKpis = new HBox(12, expectedCard, collectedCard, outstandingCard, overdueCard);
+        for (VBox card : List.of(expectedCard, collectedCard, outstandingCard, overdueCard)) {
+            HBox.setHgrow(card, Priority.ALWAYS);
+        }
+
+        debtMonthField.setPrefWidth(110);
+        debtMonthField.setPromptText("YYYY-MM");
+        debtMonthField.setOnAction(e -> reloadDebts());
+
+        debtorsOnlyCheck.setText(I18n.t("finance.debt.debtorsOnly"));
+        debtorsOnlyCheck.setSelected(true);
+        debtorsOnlyCheck.setOnAction(e -> reloadDebts());
+
+        overdueOnlyCheck.setText(I18n.t("finance.debt.overdueOnly"));
+        overdueOnlyCheck.setSelected(false);
+        overdueOnlyCheck.setOnAction(e -> reloadDebts());
+
+        debtSearchField.setPromptText(I18n.t("finance.debt.searchPrompt"));
+        debtSearchField.setPrefWidth(200);
+        debtSearchField.textProperty().addListener((obs, o, n) -> reloadDebts());
+
+        Button refreshBtn = new Button(I18n.t("attendance.reports.refresh"));
+        refreshBtn.setOnAction(e -> reloadDebts());
+
+        reminderChannelBox.getItems().setAll(NotificationChannel.WHATSAPP, NotificationChannel.SMS);
+        reminderChannelBox.setValue(NotificationChannel.WHATSAPP);
+        reminderChannelBox.setPrefWidth(130);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox toolbar = new HBox(10, debtMonthField, debtorsOnlyCheck, overdueOnlyCheck, debtSearchField, refreshBtn, spacer);
+        toolbar.setAlignment(Pos.CENTER_LEFT);
+
+        if (debtService.canSendReminders()) {
+            Button bulkRemindBtn = new Button(I18n.t("finance.debt.bulkRemind"));
+            bulkRemindBtn.setStyle("-fx-background-color: #DC2626; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 9 14; -fx-background-radius: 8; -fx-cursor: hand;");
+            bulkRemindBtn.setOnAction(e -> handleBulkReminders());
+            toolbar.getChildren().addAll(reminderChannelBox, bulkRemindBtn);
+        }
+
+        debtsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        debtsTable.setPrefHeight(420);
+
+        TableColumn<StudentDebtRecord, String> studentCol = new TableColumn<>(I18n.t("finance.col.student"));
+        studentCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().studentName()));
+
+        TableColumn<StudentDebtRecord, String> parentCol = new TableColumn<>(I18n.t("finance.debt.col.parent"));
+        parentCol.setCellValueFactory(c -> new SimpleStringProperty(
+                (c.getValue().parentName() != null ? c.getValue().parentName() + " • " : "")
+                        + (c.getValue().parentPhone() != null ? c.getValue().parentPhone() : "")
+        ));
+
+        TableColumn<StudentDebtRecord, String> groupCol = new TableColumn<>(I18n.t("finance.col.group"));
+        groupCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().groupName()));
+
+        TableColumn<StudentDebtRecord, String> netCol = new TableColumn<>(I18n.t("finance.debt.col.netDue"));
+        netCol.setCellValueFactory(c -> new SimpleStringProperty(BrandConfig.get().formatMoney(c.getValue().netDueAzn())));
+
+        TableColumn<StudentDebtRecord, String> paidCol = new TableColumn<>(I18n.t("finance.debt.col.paid"));
+        paidCol.setCellValueFactory(c -> new SimpleStringProperty(BrandConfig.get().formatMoney(c.getValue().paidAzn())));
+
+        TableColumn<StudentDebtRecord, String> debtCol = new TableColumn<>(I18n.t("finance.debt.col.debt"));
+        debtCol.setCellValueFactory(c -> new SimpleStringProperty(BrandConfig.get().formatMoney(c.getValue().remainingDebtAzn())));
+
+        TableColumn<StudentDebtRecord, String> statusCol = new TableColumn<>(I18n.t("finance.debt.col.status"));
+        statusCol.setCellValueFactory(c -> new SimpleStringProperty(formatDebtStatus(c.getValue())));
+
+        TableColumn<StudentDebtRecord, Void> actionsCol = new TableColumn<>(I18n.t("finance.debt.col.actions"));
+        actionsCol.setCellFactory(col -> new TableCell<>() {
+            private final Button remindBtn = new Button(I18n.t("finance.debt.remindOne"));
+            private final Button payBtn = new Button(I18n.t("finance.debt.quickPay"));
+            private final HBox box = new HBox(6, remindBtn, payBtn);
+
+            {
+                remindBtn.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #92400E; -fx-border-color: #FDE68A; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 4 8; -fx-cursor: hand; -fx-font-size: 11px; -fx-font-weight: bold;");
+                payBtn.setStyle("-fx-background-color: #DCFCE7; -fx-text-fill: #166534; -fx-border-color: #BBF7D0; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 4 8; -fx-cursor: hand; -fx-font-size: 11px; -fx-font-weight: bold;");
+
+                remindBtn.setOnAction(e -> {
+                    StudentDebtRecord rec = getTableView().getItems().get(getIndex());
+                    handleSingleReminder(rec);
+                });
+                payBtn.setOnAction(e -> {
+                    StudentDebtRecord rec = getTableView().getItems().get(getIndex());
+                    openQuickPayForDebt(rec);
+                });
+            }
+
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || getIndex() >= getTableView().getItems().size()) {
+                    setGraphic(null);
+                    return;
+                }
+                StudentDebtRecord rec = getTableView().getItems().get(getIndex());
+                boolean actionable = rec.hasDebt() && debtService.canSendReminders();
+                setGraphic(actionable ? box : null);
+            }
+        });
+
+        debtsTable.getColumns().setAll(studentCol, parentCol, groupCol, netCol, paidCol, debtCol, statusCol, actionsCol);
+
+        VBox tableCard = new VBox(8, debtsTable);
+        tableCard.getStyleClass().add("panel-card");
+        VBox.setVgrow(tableCard, Priority.ALWAYS);
+
+        VBox content = new VBox(14, debtKpis, toolbar, debtBanner, tableCard);
+        content.setStyle("-fx-padding: 12 0 0 0;");
+        return content;
+    }
+
+    public final void reloadDebts() {
+        YearMonth ym;
+        try {
+            ym = YearMonth.parse(debtMonthField.getText().trim());
+        } catch (DateTimeParseException ex) {
+            showBanner(debtBanner, I18n.t("finance.error.invalidMonth"), true);
+            return;
+        }
+        try {
+            DebtOverview overview = debtService.getDebtOverview(ym);
+            BrandConfig brand = BrandConfig.get();
+            debtKpiExpectedVal.setText(brand.formatMoney(overview.expectedRevenueAzn()));
+            debtKpiCollectedVal.setText(brand.formatMoney(overview.collectedAzn()) + " (" + overview.collectionRatePct() + "%)");
+            debtKpiOutstandingVal.setText(brand.formatMoney(overview.totalOutstandingDebtAzn()));
+            debtKpiOverdueCountVal.setText(String.valueOf(overview.overdueCount()));
+
+            List<StudentDebtRecord> rows = debtService.listMonthlyBalances(
+                    ym, debtorsOnlyCheck.isSelected(), overdueOnlyCheck.isSelected(), debtSearchField.getText()
+            );
+            debtsTable.setItems(FXCollections.observableArrayList(rows));
+        } catch (SQLException e) {
+            showBanner(debtBanner, "DB error: " + e.getMessage(), true);
+        }
+    }
+
+    private void handleSingleReminder(StudentDebtRecord rec) {
+        try {
+            YearMonth ym = YearMonth.parse(rec.billingMonth());
+            NotificationChannel channel = reminderChannelBox.getValue() != null
+                    ? reminderChannelBox.getValue() : NotificationChannel.WHATSAPP;
+            debtService.sendDebtReminder(ym, rec.studentId(), rec.groupId(), channel);
+            showBanner(debtBanner, I18n.t("finance.debt.remindedOne",
+                    rec.studentName(), channel.name(), BrandConfig.get().formatMoney(rec.remainingDebtAzn())), false);
+        } catch (Exception ex) {
+            showBanner(debtBanner, ex.getMessage(), true);
+        }
+    }
+
+    private void handleBulkReminders() {
+        YearMonth ym;
+        try {
+            ym = YearMonth.parse(debtMonthField.getText().trim());
+        } catch (DateTimeParseException ex) {
+            showBanner(debtBanner, I18n.t("finance.error.invalidMonth"), true);
+            return;
+        }
+        try {
+            NotificationChannel channel = reminderChannelBox.getValue() != null
+                    ? reminderChannelBox.getValue() : NotificationChannel.WHATSAPP;
+            DebtService.BulkReminderResult res = debtService.sendBulkReminders(
+                    ym, overdueOnlyCheck.isSelected(), channel
+            );
+            if (res.notificationsQueued() == 0) {
+                showBanner(debtBanner, I18n.t("finance.debt.noDebtorsToRemind"), true);
+            } else {
+                showBanner(debtBanner, I18n.t("finance.debt.remindedBulk",
+                        res.notificationsQueued(), channel.name(), BrandConfig.get().formatMoney(res.totalDebtCoveredAzn())), false);
+            }
+        } catch (Exception ex) {
+            showBanner(debtBanner, ex.getMessage(), true);
+        }
+    }
+
+    private void openQuickPayForDebt(StudentDebtRecord rec) {
+        tabPane.getSelectionModel().select(paymentsTab);
+        setFormVisible(true);
+
+        formStudentBox.getItems().stream()
+                .filter(s -> s.id() == rec.studentId())
+                .findFirst()
+                .ifPresent(formStudentBox::setValue);
+        formGroupBox.getItems().stream()
+                .filter(g -> g.group().id() == rec.groupId())
+                .findFirst()
+                .ifPresent(formGroupBox::setValue);
+        formMonthField.setText(rec.billingMonth());
+        formAmountField.setText(String.format("%.2f", rec.remainingDebtAzn()));
+        formNotesField.setText(I18n.t("finance.debt.quickPayNote", rec.billingMonth()));
+    }
+
+    private String formatDebtStatus(StudentDebtRecord rec) {
+        if (rec.status() == DebtStatus.OVERDUE) {
+            return I18n.t("finance.debt.status.OVERDUE", rec.overdueDays());
+        }
+        return I18n.t("finance.debt.status." + rec.status().name());
+    }
+
+    // ==================== SHARED DATA & PAYMENT ACTIONS ====================
+
     private void loadReferenceData() {
         try {
             List<Student> students = studentService.listActiveBranchStudents(null, StudentStatus.ACTIVE);
@@ -329,7 +592,7 @@ public class FinanceView extends VBox {
             refreshMonthFilterOptions();
             refreshTuitionQuote();
         } catch (SQLException e) {
-            showBanner("DB error: " + e.getMessage(), true);
+            showBanner(statusBanner, "DB error: " + e.getMessage(), true);
         }
     }
 
@@ -411,7 +674,7 @@ public class FinanceView extends VBox {
                 paymentsTable.getSelectionModel().select(0);
             }
         } catch (SQLException e) {
-            showBanner("DB error: " + e.getMessage(), true);
+            showBanner(statusBanner, "DB error: " + e.getMessage(), true);
         }
     }
 
@@ -419,21 +682,21 @@ public class FinanceView extends VBox {
         Student student = formStudentBox.getValue();
         GroupSummary group = formGroupBox.getValue();
         if (student == null) {
-            showBanner(I18n.t("finance.error.selectStudent"), true);
+            showBanner(statusBanner, I18n.t("finance.error.selectStudent"), true);
             return;
         }
         YearMonth billingMonth;
         try {
             billingMonth = YearMonth.parse(formMonthField.getText().trim());
         } catch (DateTimeParseException ex) {
-            showBanner(I18n.t("finance.error.invalidMonth"), true);
+            showBanner(statusBanner, I18n.t("finance.error.invalidMonth"), true);
             return;
         }
         double amount;
         try {
             amount = Double.parseDouble(formAmountField.getText().trim().replace(',', '.'));
         } catch (NumberFormatException ex) {
-            showBanner(I18n.t("finance.error.invalidAmount"), true);
+            showBanner(statusBanner, I18n.t("finance.error.invalidAmount"), true);
             return;
         }
 
@@ -447,13 +710,14 @@ public class FinanceView extends VBox {
                     formNotesField.getText()
             );
             formNotesField.clear();
-            toggleForm();
+            setFormVisible(false);
             refreshMonthFilterOptions();
             reloadPayments();
+            reloadDebts();
             showReceipt(saved);
-            showBanner(I18n.t("finance.recorded", saved.receiptNo(), BrandConfig.get().formatMoney(saved.amountAzn())), false);
+            showBanner(statusBanner, I18n.t("finance.recorded", saved.receiptNo(), BrandConfig.get().formatMoney(saved.amountAzn())), false);
         } catch (Exception ex) {
-            showBanner(ex.getMessage(), true);
+            showBanner(statusBanner, ex.getMessage(), true);
         }
     }
 
@@ -476,7 +740,7 @@ public class FinanceView extends VBox {
         }
         PrinterJob job = PrinterJob.createPrinterJob();
         if (job == null) {
-            showBanner(I18n.t("finance.receipt.noPrinter"), true);
+            showBanner(statusBanner, I18n.t("finance.receipt.noPrinter"), true);
             return;
         }
         boolean proceed = job.showPrintDialog(getScene() != null ? getScene().getWindow() : null);
@@ -487,9 +751,9 @@ public class FinanceView extends VBox {
         printable.setFont(Font.font("Monospaced", 10));
         if (job.printPage(printable)) {
             job.endJob();
-            showBanner(I18n.t("finance.receipt.printed", selectedPayment.receiptNo()), false);
+            showBanner(statusBanner, I18n.t("finance.receipt.printed", selectedPayment.receiptNo()), false);
         } else {
-            showBanner(I18n.t("finance.receipt.printFailed"), true);
+            showBanner(statusBanner, I18n.t("finance.receipt.printFailed"), true);
         }
     }
 
@@ -507,14 +771,13 @@ public class FinanceView extends VBox {
         }
         try {
             paymentService.exportReceiptHtml(selectedPayment.id(), file.toPath());
-            showBanner(I18n.t("finance.receipt.exported", file.getName()), false);
+            showBanner(statusBanner, I18n.t("finance.receipt.exported", file.getName()), false);
         } catch (Exception ex) {
-            showBanner(ex.getMessage(), true);
+            showBanner(statusBanner, ex.getMessage(), true);
         }
     }
 
-    private void toggleForm() {
-        boolean show = !formCard.isVisible();
+    private void setFormVisible(boolean show) {
         formCard.setVisible(show);
         formCard.setManaged(show);
         if (show) {
@@ -539,13 +802,18 @@ public class FinanceView extends VBox {
         };
     }
 
-    private void showBanner(String message, boolean error) {
+    private void hideBanner(Label banner) {
+        banner.setVisible(false);
+        banner.setManaged(false);
+    }
+
+    private void showBanner(Label banner, String message, boolean error) {
         String style = error
                 ? "-fx-background-color: #FEE2E2; -fx-text-fill: #991B1B; -fx-padding: 10 14; -fx-background-radius: 8; -fx-font-weight: bold;"
                 : "-fx-background-color: #DCFCE7; -fx-text-fill: #166534; -fx-padding: 10 14; -fx-background-radius: 8; -fx-font-weight: bold;";
-        statusBanner.setStyle(style);
-        statusBanner.setText(message);
-        statusBanner.setVisible(true);
-        statusBanner.setManaged(true);
+        banner.setStyle(style);
+        banner.setText(message);
+        banner.setVisible(true);
+        banner.setManaged(true);
     }
 }
