@@ -16,6 +16,7 @@ import az.edudesk.model.TuitionQuote;
 import az.edudesk.service.AcademicService;
 import az.edudesk.service.DebtService;
 import az.edudesk.service.PaymentService;
+import az.edudesk.service.PayrollAndExpenseService;
 import az.edudesk.service.StudentService;
 import az.edudesk.util.ReceiptFormatter;
 import javafx.beans.property.SimpleStringProperty;
@@ -56,18 +57,25 @@ import java.util.Set;
 /**
  * Finance workspace combining:
  * 1) Tuition payments ledger, monthly revenue KPIs, discounted auto-quote form, and printable/HTML receipts,
- * 2) Automated monthly debt tracking, overdue detection, 1-click single/bulk WhatsApp/SMS reminders, and quick pay.
+ * 2) Automated monthly debt tracking, overdue detection, 1-click single/bulk WhatsApp/SMS reminders, and quick pay,
+ * 3) Teacher payroll calculator & payout ledger,
+ * 4) Operating expenses & monthly Kassa (Cashflow) report with CSV export.
  */
 public class FinanceView extends VBox {
 
     private final PaymentService paymentService;
     private final DebtService debtService;
+    private final PayrollAndExpenseService payrollAndExpenseService;
     private final StudentService studentService;
     private final AcademicService academicService;
 
     private final TabPane tabPane = new TabPane();
     private Tab paymentsTab;
     private Tab debtsTab;
+    private Tab payrollTab;
+    private Tab cashflowTab;
+    private PayrollPane payrollPane;
+    private CashflowAndExpensesPane cashflowPane;
 
     // Tab 1: Payments KPI values
     private final Label kpiTotalVal = new Label("0.00 AZN");
@@ -113,11 +121,13 @@ public class FinanceView extends VBox {
     public FinanceView(
             PaymentService paymentService,
             DebtService debtService,
+            PayrollAndExpenseService payrollAndExpenseService,
             StudentService studentService,
             AcademicService academicService
     ) {
         this.paymentService = Objects.requireNonNull(paymentService, "paymentService must not be null");
         this.debtService = Objects.requireNonNull(debtService, "debtService must not be null");
+        this.payrollAndExpenseService = Objects.requireNonNull(payrollAndExpenseService, "payrollAndExpenseService must not be null");
         this.studentService = Objects.requireNonNull(studentService, "studentService must not be null");
         this.academicService = Objects.requireNonNull(academicService, "academicService must not be null");
 
@@ -131,12 +141,25 @@ public class FinanceView extends VBox {
         debtsTab = new Tab(I18n.t("finance.tab.debts"), buildDebtsTab());
         debtsTab.setClosable(false);
 
-        tabPane.getTabs().setAll(paymentsTab, debtsTab);
+        cashflowPane = new CashflowAndExpensesPane(payrollAndExpenseService);
+        payrollPane = new PayrollPane(payrollAndExpenseService, () -> cashflowPane.reload());
+
+        payrollTab = new Tab(I18n.t("finance.tab.payroll"), payrollPane);
+        payrollTab.setClosable(false);
+
+        cashflowTab = new Tab(I18n.t("finance.tab.cashflow"), cashflowPane);
+        cashflowTab.setClosable(false);
+
+        tabPane.getTabs().setAll(paymentsTab, debtsTab, payrollTab, cashflowTab);
         tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
             if (newTab == paymentsTab) {
                 reloadPayments();
             } else if (newTab == debtsTab) {
                 reloadDebts();
+            } else if (newTab == payrollTab) {
+                payrollPane.reload();
+            } else if (newTab == cashflowTab) {
+                cashflowPane.reload();
             }
         });
         VBox.setVgrow(tabPane, Priority.ALWAYS);

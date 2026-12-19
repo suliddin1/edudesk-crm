@@ -10,6 +10,7 @@ import az.edudesk.repository.BranchRepository;
 import az.edudesk.repository.DashboardRepository;
 import az.edudesk.repository.DebtRepository;
 import az.edudesk.repository.PaymentRepository;
+import az.edudesk.repository.PayrollAndExpenseRepository;
 import az.edudesk.repository.ScheduleRepository;
 import az.edudesk.repository.StudentRepository;
 import az.edudesk.repository.TeacherRepository;
@@ -22,6 +23,7 @@ import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
 import az.edudesk.service.PaymentService;
+import az.edudesk.service.PayrollAndExpenseService;
 import az.edudesk.service.QrCheckInService;
 import az.edudesk.service.ScheduleService;
 import az.edudesk.service.StudentService;
@@ -55,6 +57,7 @@ public class EduDeskApp extends Application {
     private QrCheckInService qrCheckInService;
     private PaymentService paymentService;
     private DebtService debtService;
+    private PayrollAndExpenseService payrollAndExpenseService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -90,6 +93,7 @@ public class EduDeskApp extends Application {
             this.qrCheckInService = new QrCheckInService(attendanceRepository, studentRepository, sessionManager);
             this.paymentService = new PaymentService(new PaymentRepository(db), studentRepository, sessionManager);
             this.debtService = new DebtService(new DebtRepository(db), sessionManager);
+            this.payrollAndExpenseService = new PayrollAndExpenseService(new PayrollAndExpenseRepository(db), sessionManager);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -104,7 +108,7 @@ public class EduDeskApp extends Application {
         MainShell shell = new MainShell(
                 sessionManager, dashboardService, branchService, studentService,
                 teacherService, academicService, scheduleService, attendanceService,
-                qrCheckInService, paymentService, debtService,
+                qrCheckInService, paymentService, debtService, payrollAndExpenseService,
                 () -> {
                     authService.logout();
                     showLoginScene();
