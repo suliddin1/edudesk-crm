@@ -31,7 +31,8 @@ public final class MigrationRunner {
 
     private static final List<Migration> DEFAULT_MIGRATIONS = List.of(
             new Migration(1, "V1__core_schema.sql", "/db/migration/V1__core_schema.sql"),
-            new Migration(2, "V2__operational_schema.sql", "/db/migration/V2__operational_schema.sql")
+            new Migration(2, "V2__operational_schema.sql", "/db/migration/V2__operational_schema.sql"),
+            new Migration(3, "V3__expenses_schema.sql", "/db/migration/V3__expenses_schema.sql")
     );
 
     public record Migration(int version, String name, String resourcePath) {

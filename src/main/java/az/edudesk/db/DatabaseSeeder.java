@@ -116,6 +116,11 @@ public final class DatabaseSeeder {
                 executeInsert(conn, "INSERT INTO payments (branch_id, student_id, group_id, amount_azn, payment_method, billing_month, receipt_no, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                         mainBranchId, student2Id, javaGroupId, 280.0, "CASH", "2026-12", "ED-RCP-202612-002", "Tam aylıq ödəniş");
 
+                executeInsert(conn, "INSERT INTO expenses (branch_id, category, title, amount_azn, expense_date, billing_month, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        mainBranchId, "RENT", "Ofis icarəsi (28 May)", 650.0, "2026-12-01", "2026-12", "Dekabr ayı ofis icarəsi");
+                executeInsert(conn, "INSERT INTO expenses (branch_id, category, title, amount_azn, expense_date, billing_month, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        mainBranchId, "UTILITIES", "İnternet və kommunal xərclər", 95.0, "2026-12-05", "2026-12", "Fiber internet + elektrik");
+
                 long examId = insertAndGetId(conn,
                         "INSERT INTO exams (branch_id, group_id, title, exam_date, max_score) VALUES (?, ?, ?, ?, ?)",
                         mainBranchId, javaGroupId, "Java OOP Aralıq Sınağı #1", "2026-12-05", 100.0);
