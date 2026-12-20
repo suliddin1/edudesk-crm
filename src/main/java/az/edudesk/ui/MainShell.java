@@ -11,6 +11,7 @@ import az.edudesk.service.AttendanceService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
+import az.edudesk.service.ExamAnalyticsService;
 import az.edudesk.service.ExamService;
 import az.edudesk.service.PaymentService;
 import az.edudesk.service.PayrollAndExpenseService;
@@ -56,6 +57,7 @@ public class MainShell extends BorderPane {
     private final DebtService debtService;
     private final PayrollAndExpenseService payrollAndExpenseService;
     private final ExamService examService;
+    private final ExamAnalyticsService examAnalyticsService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -81,6 +83,7 @@ public class MainShell extends BorderPane {
             DebtService debtService,
             PayrollAndExpenseService payrollAndExpenseService,
             ExamService examService,
+            ExamAnalyticsService examAnalyticsService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
@@ -96,6 +99,7 @@ public class MainShell extends BorderPane {
         this.debtService = Objects.requireNonNull(debtService, "debtService must not be null");
         this.payrollAndExpenseService = Objects.requireNonNull(payrollAndExpenseService, "payrollAndExpenseService must not be null");
         this.examService = Objects.requireNonNull(examService, "examService must not be null");
+        this.examAnalyticsService = Objects.requireNonNull(examAnalyticsService, "examAnalyticsService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -260,7 +264,7 @@ public class MainShell extends BorderPane {
             return new FinanceView(paymentService, debtService, payrollAndExpenseService, studentService, academicService);
         }
         if (item == NavItem.EXAMS) {
-            return new ExamsView(examService, academicService);
+            return new ExamsView(examService, examAnalyticsService, academicService, studentService);
         }
         if (item == NavItem.SETTINGS) {
             return new SettingsView(branchService, () -> {

@@ -9,6 +9,7 @@ import az.edudesk.repository.AttendanceRepository;
 import az.edudesk.repository.BranchRepository;
 import az.edudesk.repository.DashboardRepository;
 import az.edudesk.repository.DebtRepository;
+import az.edudesk.repository.ExamAnalyticsRepository;
 import az.edudesk.repository.ExamRepository;
 import az.edudesk.repository.PaymentRepository;
 import az.edudesk.repository.PayrollAndExpenseRepository;
@@ -23,6 +24,7 @@ import az.edudesk.service.AuthService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
+import az.edudesk.service.ExamAnalyticsService;
 import az.edudesk.service.ExamService;
 import az.edudesk.service.PaymentService;
 import az.edudesk.service.PayrollAndExpenseService;
@@ -61,6 +63,7 @@ public class EduDeskApp extends Application {
     private DebtService debtService;
     private PayrollAndExpenseService payrollAndExpenseService;
     private ExamService examService;
+    private ExamAnalyticsService examAnalyticsService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -98,6 +101,7 @@ public class EduDeskApp extends Application {
             this.debtService = new DebtService(new DebtRepository(db), sessionManager);
             this.payrollAndExpenseService = new PayrollAndExpenseService(new PayrollAndExpenseRepository(db), sessionManager);
             this.examService = new ExamService(new ExamRepository(db), sessionManager);
+            this.examAnalyticsService = new ExamAnalyticsService(new ExamAnalyticsRepository(db), sessionManager);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -113,7 +117,7 @@ public class EduDeskApp extends Application {
                 sessionManager, dashboardService, branchService, studentService,
                 teacherService, academicService, scheduleService, attendanceService,
                 qrCheckInService, paymentService, debtService, payrollAndExpenseService,
-                examService,
+                examService, examAnalyticsService,
                 () -> {
                     authService.logout();
                     showLoginScene();

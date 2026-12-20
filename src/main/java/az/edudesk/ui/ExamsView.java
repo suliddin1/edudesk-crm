@@ -6,7 +6,9 @@ import az.edudesk.model.ExamScoreRow;
 import az.edudesk.model.ExamSummary;
 import az.edudesk.model.GroupSummary;
 import az.edudesk.service.AcademicService;
+import az.edudesk.service.ExamAnalyticsService;
 import az.edudesk.service.ExamService;
+import az.edudesk.service.StudentService;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -16,6 +18,8 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -35,14 +39,15 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * JavaFX Exams & Mock Tests workspace featuring exam creation, group filtering,
- * inline student score entry with live ECTS letter-grade calculation, parent WhatsApp
- * result notifications, and CSV import/export.
+ * JavaFX Exams & Mock Tests workspace featuring:
+ * 1) Exam creation, group filtering, inline ECTS grading sheet, parent WhatsApp alerts, and CSV import/export,
+ * 2) Student progress dynamics LineChart, group benchmark BarChart, and ranked leaderboard.
  */
 public class ExamsView extends VBox {
 
     private final ExamService examService;
     private final AcademicService academicService;
+    private final ExamAnalyticsPane analyticsPane;
 
     private final ComboBox<GroupSummary> groupFilterBox = new ComboBox<>();
     private final Label statusBanner = new Label();
@@ -72,9 +77,16 @@ public class ExamsView extends VBox {
     private final Map<Long, TextField> scoreFields = new LinkedHashMap<>();
     private final Map<Long, TextField> remarkFields = new LinkedHashMap<>();
 
-    public ExamsView(ExamService examService, AcademicService academicService) {
+    public ExamsView(
+            ExamService examService,
+            ExamAnalyticsService examAnalyticsService,
+            AcademicService academicService,
+            StudentService studentService
+    ) {
         this.examService = Objects.requireNonNull(examService, "examService must not be null");
         this.academicService = Objects.requireNonNull(academicService, "academicService must not be null");
+        Objects.requireNonNull(examAnalyticsService, "examAnalyticsService must not be null");
+        Objects.requireNonNull(studentService, "studentService must not be null");
 
         setSpacing(14);
         statusBanner.setVisible(false);
@@ -85,7 +97,25 @@ public class ExamsView extends VBox {
         HBox mainSplit = buildMainSplit();
         VBox.setVgrow(mainSplit, Priority.ALWAYS);
 
-        getChildren().addAll(toolbar, statusBanner, createFormCard, mainSplit);
+        VBox gradingTabContent = new VBox(14, toolbar, statusBanner, createFormCard, mainSplit);
+        gradingTabContent.setStyle("-fx-padding: 12 0 0 0;");
+
+        Tab gradingTab = new Tab(I18n.t("exams.tab.grading"), gradingTabContent);
+        gradingTab.setClosable(false);
+
+        this.analyticsPane = new ExamAnalyticsPane(examAnalyticsService, academicService, studentService);
+        Tab analyticsTab = new Tab(I18n.t("exams.tab.analytics"), analyticsPane);
+        analyticsTab.setClosable(false);
+
+        TabPane tabPane = new TabPane(gradingTab, analyticsTab);
+        tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (newTab == analyticsTab) {
+                analyticsPane.reloadAnalytics();
+            }
+        });
+        VBox.setVgrow(tabPane, Priority.ALWAYS);
+        getChildren().add(tabPane);
+
         loadGroupsAndExams();
     }
 
