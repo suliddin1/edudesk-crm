@@ -13,6 +13,7 @@ import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
 import az.edudesk.service.ExamAnalyticsService;
 import az.edudesk.service.ExamService;
+import az.edudesk.service.LeadService;
 import az.edudesk.service.PaymentService;
 import az.edudesk.service.PayrollAndExpenseService;
 import az.edudesk.service.QrCheckInService;
@@ -58,6 +59,7 @@ public class MainShell extends BorderPane {
     private final PayrollAndExpenseService payrollAndExpenseService;
     private final ExamService examService;
     private final ExamAnalyticsService examAnalyticsService;
+    private final LeadService leadService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -84,6 +86,7 @@ public class MainShell extends BorderPane {
             PayrollAndExpenseService payrollAndExpenseService,
             ExamService examService,
             ExamAnalyticsService examAnalyticsService,
+            LeadService leadService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
@@ -100,6 +103,7 @@ public class MainShell extends BorderPane {
         this.payrollAndExpenseService = Objects.requireNonNull(payrollAndExpenseService, "payrollAndExpenseService must not be null");
         this.examService = Objects.requireNonNull(examService, "examService must not be null");
         this.examAnalyticsService = Objects.requireNonNull(examAnalyticsService, "examAnalyticsService must not be null");
+        this.leadService = Objects.requireNonNull(leadService, "leadService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -265,6 +269,9 @@ public class MainShell extends BorderPane {
         }
         if (item == NavItem.EXAMS) {
             return new ExamsView(examService, examAnalyticsService, academicService, studentService);
+        }
+        if (item == NavItem.CRM) {
+            return new CrmView(leadService);
         }
         if (item == NavItem.SETTINGS) {
             return new SettingsView(branchService, () -> {
