@@ -11,6 +11,7 @@ import az.edudesk.repository.DashboardRepository;
 import az.edudesk.repository.DebtRepository;
 import az.edudesk.repository.ExamAnalyticsRepository;
 import az.edudesk.repository.ExamRepository;
+import az.edudesk.repository.LeadActivityRepository;
 import az.edudesk.repository.LeadRepository;
 import az.edudesk.repository.PaymentRepository;
 import az.edudesk.repository.PayrollAndExpenseRepository;
@@ -23,6 +24,7 @@ import az.edudesk.service.AcademicService;
 import az.edudesk.service.AttendanceService;
 import az.edudesk.service.AuthService;
 import az.edudesk.service.BranchService;
+import az.edudesk.service.CrmConversionService;
 import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
 import az.edudesk.service.ExamAnalyticsService;
@@ -67,6 +69,7 @@ public class EduDeskApp extends Application {
     private ExamService examService;
     private ExamAnalyticsService examAnalyticsService;
     private LeadService leadService;
+    private CrmConversionService crmConversionService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -90,6 +93,7 @@ public class EduDeskApp extends Application {
             this.sessionManager = new SessionManager();
             StudentRepository studentRepository = new StudentRepository(db);
             AttendanceRepository attendanceRepository = new AttendanceRepository(db);
+            LeadRepository leadRepository = new LeadRepository(db);
 
             this.authService = new AuthService(new UserRepository(db), sessionManager);
             this.dashboardService = new DashboardService(new DashboardRepository(db));
@@ -105,7 +109,10 @@ public class EduDeskApp extends Application {
             this.payrollAndExpenseService = new PayrollAndExpenseService(new PayrollAndExpenseRepository(db), sessionManager);
             this.examService = new ExamService(new ExamRepository(db), sessionManager);
             this.examAnalyticsService = new ExamAnalyticsService(new ExamAnalyticsRepository(db), sessionManager);
-            this.leadService = new LeadService(new LeadRepository(db), sessionManager);
+            this.leadService = new LeadService(leadRepository, sessionManager);
+            this.crmConversionService = new CrmConversionService(
+                    leadRepository, new LeadActivityRepository(db), studentService, academicService, sessionManager
+            );
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -121,7 +128,7 @@ public class EduDeskApp extends Application {
                 sessionManager, dashboardService, branchService, studentService,
                 teacherService, academicService, scheduleService, attendanceService,
                 qrCheckInService, paymentService, debtService, payrollAndExpenseService,
-                examService, examAnalyticsService, leadService,
+                examService, examAnalyticsService, leadService, crmConversionService,
                 () -> {
                     authService.logout();
                     showLoginScene();

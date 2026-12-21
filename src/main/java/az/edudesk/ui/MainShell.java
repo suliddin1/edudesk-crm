@@ -9,6 +9,7 @@ import az.edudesk.security.SessionManager;
 import az.edudesk.service.AcademicService;
 import az.edudesk.service.AttendanceService;
 import az.edudesk.service.BranchService;
+import az.edudesk.service.CrmConversionService;
 import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
 import az.edudesk.service.ExamAnalyticsService;
@@ -60,6 +61,7 @@ public class MainShell extends BorderPane {
     private final ExamService examService;
     private final ExamAnalyticsService examAnalyticsService;
     private final LeadService leadService;
+    private final CrmConversionService crmConversionService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -87,6 +89,7 @@ public class MainShell extends BorderPane {
             ExamService examService,
             ExamAnalyticsService examAnalyticsService,
             LeadService leadService,
+            CrmConversionService crmConversionService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
@@ -104,6 +107,7 @@ public class MainShell extends BorderPane {
         this.examService = Objects.requireNonNull(examService, "examService must not be null");
         this.examAnalyticsService = Objects.requireNonNull(examAnalyticsService, "examAnalyticsService must not be null");
         this.leadService = Objects.requireNonNull(leadService, "leadService must not be null");
+        this.crmConversionService = Objects.requireNonNull(crmConversionService, "crmConversionService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -271,7 +275,7 @@ public class MainShell extends BorderPane {
             return new ExamsView(examService, examAnalyticsService, academicService, studentService);
         }
         if (item == NavItem.CRM) {
-            return new CrmView(leadService);
+            return new CrmView(leadService, crmConversionService, academicService);
         }
         if (item == NavItem.SETTINGS) {
             return new SettingsView(branchService, () -> {

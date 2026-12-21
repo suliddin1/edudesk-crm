@@ -3,6 +3,8 @@ package az.edudesk.ui;
 import az.edudesk.config.I18n;
 import az.edudesk.model.Lead;
 import az.edudesk.model.LeadStage;
+import az.edudesk.service.AcademicService;
+import az.edudesk.service.CrmConversionService;
 import az.edudesk.service.LeadService;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -10,6 +12,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
@@ -28,8 +32,9 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Interactive CRM Sales Pipeline & Kanban Board supporting drag-and-drop and 1-click stage
- * transitions across all 5 {@link LeadStage} columns, source filtering, search, and lead capture.
+ * Interactive CRM Sales Pipeline combining:
+ * 1) 5-column drag-and-drop Kanban board & lead capture,
+ * 2) Call/meeting activity logging, due callback reminders, source analytics, and Lead -> Student conversion.
  */
 public class CrmView extends VBox {
 
@@ -38,6 +43,9 @@ public class CrmView extends VBox {
     );
 
     private final LeadService leadService;
+    private final TabPane tabPane = new TabPane();
+    private Tab activitiesTab;
+    private CrmActivitiesAndAnalyticsPane activitiesPane;
 
     private final Label kpiTotalVal = new Label("0");
     private final Label kpiActiveVal = new Label("0");
@@ -60,8 +68,14 @@ public class CrmView extends VBox {
     private final Map<LeadStage, VBox> columnBodies = new EnumMap<>(LeadStage.class);
     private final Map<LeadStage, Label> columnCounts = new EnumMap<>(LeadStage.class);
 
-    public CrmView(LeadService leadService) {
+    public CrmView(
+            LeadService leadService,
+            CrmConversionService crmConversionService,
+            AcademicService academicService
+    ) {
         this.leadService = Objects.requireNonNull(leadService, "leadService must not be null");
+        Objects.requireNonNull(crmConversionService, "crmConversionService must not be null");
+        Objects.requireNonNull(academicService, "academicService must not be null");
 
         setSpacing(14);
         statusBanner.setVisible(false);
@@ -73,7 +87,28 @@ public class CrmView extends VBox {
         ScrollPane boardScroll = buildKanbanBoard();
         VBox.setVgrow(boardScroll, Priority.ALWAYS);
 
-        getChildren().addAll(kpis, toolbar, statusBanner, formCard, boardScroll);
+        VBox kanbanContent = new VBox(14, kpis, toolbar, statusBanner, formCard, boardScroll);
+        kanbanContent.setStyle("-fx-padding: 12 0 0 0;");
+
+        Tab kanbanTab = new Tab(I18n.t("crm.tab.kanban"), kanbanContent);
+        kanbanTab.setClosable(false);
+
+        activitiesPane = new CrmActivitiesAndAnalyticsPane(
+                leadService, crmConversionService, academicService, this::reloadBoard
+        );
+        activitiesTab = new Tab(I18n.t("crm.tab.activities"), activitiesPane);
+        activitiesTab.setClosable(false);
+
+        tabPane.getTabs().setAll(kanbanTab, activitiesTab);
+        tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (newTab == kanbanTab) {
+                reloadBoard();
+            } else if (newTab == activitiesTab) {
+                activitiesPane.reloadAll(null);
+            }
+        });
+        VBox.setVgrow(tabPane, Priority.ALWAYS);
+        getChildren().add(tabPane);
         reloadBoard();
     }
 
@@ -317,6 +352,13 @@ public class CrmView extends VBox {
                 event.consume();
             });
         }
+
+        card.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2) {
+                tabPane.getSelectionModel().select(activitiesTab);
+                activitiesPane.reloadAll(lead.id());
+            }
+        });
 
         card.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-padding: 10; -fx-border-color: #E2E8F0; -fx-border-radius: 8; -fx-cursor: hand;");
         return card;
