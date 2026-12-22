@@ -3,8 +3,14 @@ package az.edudesk.repository;
 import az.edudesk.db.DatabaseManager;
 import az.edudesk.model.AttendanceStatus;
 import az.edudesk.model.ChildAttendanceDay;
+import az.edudesk.model.ChildExamResult;
+import az.edudesk.model.ChildFinanceSnapshot;
 import az.edudesk.model.ChildLessonSlot;
 import az.edudesk.model.ChildSummary;
+import az.edudesk.model.NotificationChannel;
+import az.edudesk.model.NotificationEntry;
+import az.edudesk.model.PaymentEntry;
+import az.edudesk.model.PaymentMethod;
 import az.edudesk.model.Student;
 import az.edudesk.model.StudentStatus;
 
@@ -142,6 +148,185 @@ public final class ParentPortalRepository {
             }
         }
         return slots;
+    }
+
+    public List<ChildExamResult> findChildExamResults(long studentId) throws SQLException {
+        String sql = """
+                SELECT e.id AS exam_id, e.title AS exam_title, e.exam_date, g.name AS group_name,
+                       er.score, e.max_score, er.remarks,
+                       ROUND((er.score / e.max_score) * 100.0, 1) AS student_pct,
+                       ROUND((
+                           SELECT AVG((er2.score / e.max_score) * 100.0)
+                           FROM exam_results er2
+                           WHERE er2.exam_id = e.id
+                       ), 1) AS group_avg_pct
+                FROM exam_results er
+                JOIN exams e ON e.id = er.exam_id
+                JOIN study_groups g ON g.id = e.group_id
+                WHERE er.student_id = ?
+                ORDER BY e.exam_date ASC, e.id ASC
+                """;
+        List<ChildExamResult> results = new ArrayList<>();
+        try (Connection conn = databaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    results.add(new ChildExamResult(
+                            rs.getLong("exam_id"),
+                            rs.getString("exam_title"),
+                            rs.getString("exam_date"),
+                            rs.getString("group_name"),
+                            round2(rs.getDouble("score")),
+                            round2(rs.getDouble("max_score")),
+                            round1(rs.getDouble("student_pct")),
+                            round1(rs.getDouble("group_avg_pct")),
+                            rs.getString("remarks")
+                    ));
+                }
+            }
+        }
+        return results;
+    }
+
+    public ChildFinanceSnapshot loadChildFinanceSnapshot(long studentId, YearMonth billingMonth) throws SQLException {
+        Objects.requireNonNull(billingMonth, "billingMonth must not be null");
+        String monthStr = billingMonth.toString();
+
+        double monthlyNetDue = 0.0;
+        double monthlyPaid = 0.0;
+        double totalAllTime = 0.0;
+        List<PaymentEntry> payments = new ArrayList<>();
+
+        try (Connection conn = databaseManager.getConnection()) {
+            String dueSql = """
+                    SELECT COALESCE(SUM(g.monthly_fee_azn * (1.0 - s.monthly_discount_pct / 100.0)), 0.0)
+                    FROM group_enrollments ge
+                    JOIN study_groups g ON g.id = ge.group_id
+                    JOIN students s ON s.id = ge.student_id
+                    WHERE ge.student_id = ? AND ge.is_active = 1 AND g.is_active = 1
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(dueSql)) {
+                ps.setLong(1, studentId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        monthlyNetDue = round2(rs.getDouble(1));
+                    }
+                }
+            }
+
+            String paidMonthSql = """
+                    SELECT COALESCE(SUM(amount_azn), 0.0)
+                    FROM payments
+                    WHERE student_id = ? AND billing_month = ?
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(paidMonthSql)) {
+                ps.setLong(1, studentId);
+                ps.setString(2, monthStr);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        monthlyPaid = round2(rs.getDouble(1));
+                    }
+                }
+            }
+
+            String payListSql = """
+                    SELECT p.id, p.branch_id, b.name AS branch_name,
+                           p.student_id, s.full_name AS student_name, s.parent_name, s.parent_phone,
+                           p.group_id, g.name AS group_name,
+                           p.amount_azn, p.payment_method, p.billing_month, p.receipt_no, p.notes, p.paid_at
+                    FROM payments p
+                    JOIN branches b ON b.id = p.branch_id
+                    JOIN students s ON s.id = p.student_id
+                    LEFT JOIN study_groups g ON g.id = p.group_id
+                    WHERE p.student_id = ?
+                    ORDER BY p.paid_at DESC, p.id DESC
+                    LIMIT 50
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(payListSql)) {
+                ps.setLong(1, studentId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        long rawGid = rs.getLong("group_id");
+                        Long gid = rs.wasNull() ? null : rawGid;
+                        double amt = round2(rs.getDouble("amount_azn"));
+                        totalAllTime += amt;
+                        payments.add(new PaymentEntry(
+                                rs.getLong("id"),
+                                rs.getLong("branch_id"),
+                                rs.getString("branch_name"),
+                                rs.getLong("student_id"),
+                                rs.getString("student_name"),
+                                rs.getString("parent_name"),
+                                rs.getString("parent_phone"),
+                                gid,
+                                rs.getString("group_name"),
+                                amt,
+                                PaymentMethod.valueOf(rs.getString("payment_method")),
+                                rs.getString("billing_month"),
+                                rs.getString("receipt_no"),
+                                rs.getString("notes"),
+                                rs.getString("paid_at")
+                        ));
+                    }
+                }
+            }
+        }
+
+        double remaining = round2(Math.max(0.0, monthlyNetDue - monthlyPaid));
+        return new ChildFinanceSnapshot(
+                studentId, monthStr, round2(totalAllTime), monthlyNetDue, monthlyPaid, remaining, payments
+        );
+    }
+
+    public List<NotificationEntry> findParentNotifications(long branchId, String parentPhone, int limit)
+            throws SQLException {
+        String targetDigits = normalizePhoneDigits(parentPhone);
+        if (targetDigits.isEmpty()) {
+            return List.of();
+        }
+        String sql = """
+                SELECT id, branch_id, recipient_phone, recipient_name, channel,
+                       template_code, message_body, status, created_at, sent_at
+                FROM notifications
+                WHERE branch_id = ?
+                ORDER BY id DESC
+                LIMIT 250
+                """;
+        List<NotificationEntry> matched = new ArrayList<>();
+        int max = Math.max(1, limit);
+        try (Connection conn = databaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, branchId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next() && matched.size() < max) {
+                    String phone = rs.getString("recipient_phone");
+                    if (phonesMatch(targetDigits, normalizePhoneDigits(phone))) {
+                        matched.add(new NotificationEntry(
+                                rs.getLong("id"),
+                                rs.getLong("branch_id"),
+                                phone,
+                                rs.getString("recipient_name"),
+                                NotificationChannel.valueOf(rs.getString("channel")),
+                                rs.getString("template_code"),
+                                rs.getString("message_body"),
+                                rs.getString("status"),
+                                rs.getString("created_at"),
+                                rs.getString("sent_at")
+                        ));
+                    }
+                }
+            }
+        }
+        return matched;
+    }
+
+    private static double round1(double value) {
+        return Math.round(value * 10.0) / 10.0;
+    }
+
+    private static double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
     }
 
     private List<Student> queryBranchStudents(long branchId) throws SQLException {
