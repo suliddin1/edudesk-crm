@@ -14,6 +14,7 @@ import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
 import az.edudesk.service.ExamAnalyticsService;
 import az.edudesk.service.ExamService;
+import az.edudesk.service.KindergartenReportService;
 import az.edudesk.service.LeadService;
 import az.edudesk.service.MessagingService;
 import az.edudesk.service.NotificationCenterService;
@@ -68,6 +69,7 @@ public class MainShell extends BorderPane {
     private final NotificationCenterService notificationCenterService;
     private final ParentPortalService parentPortalService;
     private final MessagingService messagingService;
+    private final KindergartenReportService kindergartenReportService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -99,6 +101,7 @@ public class MainShell extends BorderPane {
             NotificationCenterService notificationCenterService,
             ParentPortalService parentPortalService,
             MessagingService messagingService,
+            KindergartenReportService kindergartenReportService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
@@ -120,6 +123,7 @@ public class MainShell extends BorderPane {
         this.notificationCenterService = Objects.requireNonNull(notificationCenterService, "notificationCenterService must not be null");
         this.parentPortalService = Objects.requireNonNull(parentPortalService, "parentPortalService must not be null");
         this.messagingService = Objects.requireNonNull(messagingService, "messagingService must not be null");
+        this.kindergartenReportService = Objects.requireNonNull(kindergartenReportService, "kindergartenReportService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -297,6 +301,9 @@ public class MainShell extends BorderPane {
         }
         if (item == NavItem.MESSAGES) {
             return new TeacherAndMessagingView(messagingService);
+        }
+        if (item == NavItem.KINDERGARTEN) {
+            return new KindergartenDailyReportView(kindergartenReportService, studentService);
         }
         if (item == NavItem.SETTINGS) {
             return new SettingsView(branchService, () -> {

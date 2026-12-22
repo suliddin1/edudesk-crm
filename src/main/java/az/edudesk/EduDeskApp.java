@@ -11,6 +11,7 @@ import az.edudesk.repository.DashboardRepository;
 import az.edudesk.repository.DebtRepository;
 import az.edudesk.repository.ExamAnalyticsRepository;
 import az.edudesk.repository.ExamRepository;
+import az.edudesk.repository.KindergartenReportRepository;
 import az.edudesk.repository.LeadActivityRepository;
 import az.edudesk.repository.LeadRepository;
 import az.edudesk.repository.MessagingAndTeacherRepository;
@@ -32,6 +33,7 @@ import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
 import az.edudesk.service.ExamAnalyticsService;
 import az.edudesk.service.ExamService;
+import az.edudesk.service.KindergartenReportService;
 import az.edudesk.service.LeadService;
 import az.edudesk.service.MessagingService;
 import az.edudesk.service.NotificationCenterService;
@@ -79,6 +81,7 @@ public class EduDeskApp extends Application {
     private NotificationCenterService notificationCenterService;
     private ParentPortalService parentPortalService;
     private MessagingService messagingService;
+    private KindergartenReportService kindergartenReportService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -100,6 +103,7 @@ public class EduDeskApp extends Application {
             new DatabaseSeeder(db).seedIfEmpty();
 
             this.sessionManager = new SessionManager();
+            BranchRepository branchRepository = new BranchRepository(db);
             StudentRepository studentRepository = new StudentRepository(db);
             AttendanceRepository attendanceRepository = new AttendanceRepository(db);
             AcademicRepository academicRepository = new AcademicRepository(db);
@@ -107,7 +111,7 @@ public class EduDeskApp extends Application {
 
             this.authService = new AuthService(new UserRepository(db), sessionManager);
             this.dashboardService = new DashboardService(new DashboardRepository(db));
-            this.branchService = new BranchService(new BranchRepository(db), sessionManager);
+            this.branchService = new BranchService(branchRepository, sessionManager);
             this.studentService = new StudentService(studentRepository, sessionManager);
             this.teacherService = new TeacherService(new TeacherRepository(db), sessionManager);
             this.academicService = new AcademicService(academicRepository, sessionManager);
@@ -128,6 +132,9 @@ public class EduDeskApp extends Application {
             );
             this.parentPortalService = new ParentPortalService(new ParentPortalRepository(db), sessionManager);
             this.messagingService = new MessagingService(new MessagingAndTeacherRepository(db), sessionManager);
+            this.kindergartenReportService = new KindergartenReportService(
+                    new KindergartenReportRepository(db), branchRepository, sessionManager
+            );
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -145,6 +152,7 @@ public class EduDeskApp extends Application {
                 qrCheckInService, paymentService, debtService, payrollAndExpenseService,
                 examService, examAnalyticsService, leadService, crmConversionService,
                 notificationCenterService, parentPortalService, messagingService,
+                kindergartenReportService,
                 () -> {
                     authService.logout();
                     showLoginScene();
