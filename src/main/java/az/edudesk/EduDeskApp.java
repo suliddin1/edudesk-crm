@@ -14,6 +14,7 @@ import az.edudesk.repository.ExamRepository;
 import az.edudesk.repository.LeadActivityRepository;
 import az.edudesk.repository.LeadRepository;
 import az.edudesk.repository.NotificationRepository;
+import az.edudesk.repository.ParentPortalRepository;
 import az.edudesk.repository.PaymentRepository;
 import az.edudesk.repository.PayrollAndExpenseRepository;
 import az.edudesk.repository.ScheduleRepository;
@@ -32,6 +33,7 @@ import az.edudesk.service.ExamAnalyticsService;
 import az.edudesk.service.ExamService;
 import az.edudesk.service.LeadService;
 import az.edudesk.service.NotificationCenterService;
+import az.edudesk.service.ParentPortalService;
 import az.edudesk.service.PaymentService;
 import az.edudesk.service.PayrollAndExpenseService;
 import az.edudesk.service.QrCheckInService;
@@ -73,6 +75,7 @@ public class EduDeskApp extends Application {
     private LeadService leadService;
     private CrmConversionService crmConversionService;
     private NotificationCenterService notificationCenterService;
+    private ParentPortalService parentPortalService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -120,6 +123,7 @@ public class EduDeskApp extends Application {
             this.notificationCenterService = new NotificationCenterService(
                     new NotificationRepository(db), academicRepository, sessionManager
             );
+            this.parentPortalService = new ParentPortalService(new ParentPortalRepository(db), sessionManager);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -136,7 +140,7 @@ public class EduDeskApp extends Application {
                 teacherService, academicService, scheduleService, attendanceService,
                 qrCheckInService, paymentService, debtService, payrollAndExpenseService,
                 examService, examAnalyticsService, leadService, crmConversionService,
-                notificationCenterService,
+                notificationCenterService, parentPortalService,
                 () -> {
                     authService.logout();
                     showLoginScene();
