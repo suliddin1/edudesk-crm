@@ -37,6 +37,7 @@ import java.util.Objects;
 public class ParentPortalView extends VBox {
 
     private final ParentPortalService portalService;
+    private final ParentPortalDetailsTabs detailsTabs;
 
     private final ComboBox<ChildSummary> childSelector = new ComboBox<>();
     private final Label childGroupsLbl = new Label();
@@ -68,7 +69,10 @@ public class ParentPortalView extends VBox {
         Tab scheduleTab = new Tab(I18n.t("portal.tab.schedule"), buildWeeklyScheduleTab());
         scheduleTab.setClosable(false);
 
+        this.detailsTabs = new ParentPortalDetailsTabs(portalService, msg -> showBanner(msg, false));
+
         TabPane tabPane = new TabPane(calendarTab, scheduleTab);
+        tabPane.getTabs().addAll(detailsTabs.getTabs());
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
         getChildren().addAll(headerCard, statusBanner, tabPane);
@@ -209,6 +213,7 @@ public class ParentPortalView extends VBox {
 
         reloadAttendanceCalendar();
         reloadWeeklySchedule();
+        detailsTabs.reloadForStudent(child.student().id(), child.student().fullName());
     }
 
     private void reloadAttendanceCalendar() {
