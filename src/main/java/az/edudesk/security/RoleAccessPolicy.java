@@ -28,7 +28,8 @@ public final class RoleAccessPolicy {
                 NavItem.EXAMS,
                 NavItem.CRM,
                 NavItem.NOTIFICATIONS,
-                NavItem.PARENT_PORTAL
+                NavItem.PARENT_PORTAL,
+                NavItem.MESSAGES
         ));
         ROLE_PERMISSIONS.put(Role.TEACHER, EnumSet.of(
                 NavItem.DASHBOARD,
@@ -37,10 +38,12 @@ public final class RoleAccessPolicy {
                 NavItem.SCHEDULE,
                 NavItem.ATTENDANCE,
                 NavItem.EXAMS,
-                NavItem.NOTIFICATIONS
+                NavItem.NOTIFICATIONS,
+                NavItem.MESSAGES
         ));
         ROLE_PERMISSIONS.put(Role.PARENT, EnumSet.of(
                 NavItem.PARENT_PORTAL,
+                NavItem.MESSAGES,
                 NavItem.DASHBOARD,
                 NavItem.SCHEDULE,
                 NavItem.ATTENDANCE,
@@ -50,6 +53,7 @@ public final class RoleAccessPolicy {
         ));
         ROLE_PERMISSIONS.put(Role.STUDENT, EnumSet.of(
                 NavItem.PARENT_PORTAL,
+                NavItem.MESSAGES,
                 NavItem.DASHBOARD,
                 NavItem.SCHEDULE,
                 NavItem.ATTENDANCE,

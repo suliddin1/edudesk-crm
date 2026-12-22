@@ -15,6 +15,7 @@ public enum NavItem {
     CRM("nav.crm"),
     NOTIFICATIONS("nav.notifications"),
     PARENT_PORTAL("nav.parentPortal"),
+    MESSAGES("nav.messages"),
     SETTINGS("nav.settings");
 
     private final String i18nKey;
