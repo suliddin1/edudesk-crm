@@ -67,6 +67,15 @@ class ParentPortalServiceTest {
                 () -> portalService.getMonthlyAttendanceCalendar(2L, YearMonth.of(2026, 12)));
         assertThrows(SecurityException.class,
                 () -> portalService.getChildWeeklySchedule(3L));
+        assertThrows(SecurityException.class,
+                () -> portalService.getChildExamResults(2L));
+        assertThrows(SecurityException.class,
+                () -> portalService.getChildFinanceSnapshot(2L, YearMonth.of(2026, 12)));
+
+        // Parent can inspect own child's exam results, payments/debt, and personal notifications
+        assertEquals(1, portalService.getChildExamResults(muradId).size());
+        assertEquals(252.0, portalService.getChildFinanceSnapshot(muradId, YearMonth.of(2026, 12)).monthlyPaidAzn());
+        assertEquals(1, portalService.getChildParentNotifications(muradId, 20).size());
     }
 
     @Test

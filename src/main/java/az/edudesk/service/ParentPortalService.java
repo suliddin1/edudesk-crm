@@ -2,8 +2,11 @@ package az.edudesk.service;
 
 import az.edudesk.model.AttendanceStatus;
 import az.edudesk.model.ChildAttendanceDay;
+import az.edudesk.model.ChildExamResult;
+import az.edudesk.model.ChildFinanceSnapshot;
 import az.edudesk.model.ChildLessonSlot;
 import az.edudesk.model.ChildSummary;
+import az.edudesk.model.NotificationEntry;
 import az.edudesk.model.Role;
 import az.edudesk.model.User;
 import az.edudesk.repository.ParentPortalRepository;
@@ -22,7 +25,8 @@ import java.util.Objects;
 
 /**
  * Parent & Student Portal service enforcing family-scoped child ownership,
- * monthly attendance calendar aggregation, and 7-day weekly timetable grouping.
+ * monthly attendance calendar aggregation, weekly timetable grouping,
+ * exam progress, tuition/debt snapshots, and personal notification feeds.
  */
 public final class ParentPortalService {
 
@@ -106,6 +110,23 @@ public final class ParentPortalService {
             weekly.get(DayOfWeek.of(slot.dayOfWeek())).add(slot);
         }
         return weekly;
+    }
+
+    public List<ChildExamResult> getChildExamResults(long studentId) throws SQLException {
+        requireChildAccess(studentId);
+        return portalRepository.findChildExamResults(studentId);
+    }
+
+    public ChildFinanceSnapshot getChildFinanceSnapshot(long studentId, YearMonth billingMonth) throws SQLException {
+        requireChildAccess(studentId);
+        return portalRepository.loadChildFinanceSnapshot(studentId, billingMonth);
+    }
+
+    public List<NotificationEntry> getChildParentNotifications(long studentId, int limit) throws SQLException {
+        ChildSummary child = requireChildAccess(studentId);
+        return portalRepository.findParentNotifications(
+                child.student().branchId(), child.student().parentPhone(), limit
+        );
     }
 
     public boolean isPortalPrimaryRole() {
