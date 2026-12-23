@@ -30,7 +30,8 @@ public final class RoleAccessPolicy {
                 NavItem.NOTIFICATIONS,
                 NavItem.PARENT_PORTAL,
                 NavItem.MESSAGES,
-                NavItem.KINDERGARTEN
+                NavItem.KINDERGARTEN,
+                NavItem.ANALYTICS
         ));
         ROLE_PERMISSIONS.put(Role.TEACHER, EnumSet.of(
                 NavItem.DASHBOARD,

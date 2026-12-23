@@ -11,6 +11,7 @@ import az.edudesk.repository.DashboardRepository;
 import az.edudesk.repository.DebtRepository;
 import az.edudesk.repository.ExamAnalyticsRepository;
 import az.edudesk.repository.ExamRepository;
+import az.edudesk.repository.ExecutiveAnalyticsRepository;
 import az.edudesk.repository.KindergartenReportRepository;
 import az.edudesk.repository.LeadActivityRepository;
 import az.edudesk.repository.LeadRepository;
@@ -33,6 +34,7 @@ import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
 import az.edudesk.service.ExamAnalyticsService;
 import az.edudesk.service.ExamService;
+import az.edudesk.service.ExecutiveAnalyticsService;
 import az.edudesk.service.KindergartenReportService;
 import az.edudesk.service.LeadService;
 import az.edudesk.service.MessagingService;
@@ -82,6 +84,7 @@ public class EduDeskApp extends Application {
     private ParentPortalService parentPortalService;
     private MessagingService messagingService;
     private KindergartenReportService kindergartenReportService;
+    private ExecutiveAnalyticsService executiveAnalyticsService;
 
     @Override
     public void start(Stage primaryStage) {
@@ -135,6 +138,9 @@ public class EduDeskApp extends Application {
             this.kindergartenReportService = new KindergartenReportService(
                     new KindergartenReportRepository(db), branchRepository, sessionManager
             );
+            this.executiveAnalyticsService = new ExecutiveAnalyticsService(
+                    new ExecutiveAnalyticsRepository(db), sessionManager
+            );
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to initialize EduDesk database", e);
         }
@@ -152,7 +158,7 @@ public class EduDeskApp extends Application {
                 qrCheckInService, paymentService, debtService, payrollAndExpenseService,
                 examService, examAnalyticsService, leadService, crmConversionService,
                 notificationCenterService, parentPortalService, messagingService,
-                kindergartenReportService,
+                kindergartenReportService, executiveAnalyticsService,
                 () -> {
                     authService.logout();
                     showLoginScene();

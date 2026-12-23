@@ -14,6 +14,7 @@ import az.edudesk.service.DashboardService;
 import az.edudesk.service.DebtService;
 import az.edudesk.service.ExamAnalyticsService;
 import az.edudesk.service.ExamService;
+import az.edudesk.service.ExecutiveAnalyticsService;
 import az.edudesk.service.KindergartenReportService;
 import az.edudesk.service.LeadService;
 import az.edudesk.service.MessagingService;
@@ -70,6 +71,7 @@ public class MainShell extends BorderPane {
     private final ParentPortalService parentPortalService;
     private final MessagingService messagingService;
     private final KindergartenReportService kindergartenReportService;
+    private final ExecutiveAnalyticsService executiveAnalyticsService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -102,6 +104,7 @@ public class MainShell extends BorderPane {
             ParentPortalService parentPortalService,
             MessagingService messagingService,
             KindergartenReportService kindergartenReportService,
+            ExecutiveAnalyticsService executiveAnalyticsService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
@@ -124,6 +127,7 @@ public class MainShell extends BorderPane {
         this.parentPortalService = Objects.requireNonNull(parentPortalService, "parentPortalService must not be null");
         this.messagingService = Objects.requireNonNull(messagingService, "messagingService must not be null");
         this.kindergartenReportService = Objects.requireNonNull(kindergartenReportService, "kindergartenReportService must not be null");
+        this.executiveAnalyticsService = Objects.requireNonNull(executiveAnalyticsService, "executiveAnalyticsService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -304,6 +308,9 @@ public class MainShell extends BorderPane {
         }
         if (item == NavItem.KINDERGARTEN) {
             return new KindergartenDailyReportView(kindergartenReportService, studentService);
+        }
+        if (item == NavItem.ANALYTICS) {
+            return new AnalyticsAndReportsView(executiveAnalyticsService);
         }
         if (item == NavItem.SETTINGS) {
             return new SettingsView(branchService, () -> {
