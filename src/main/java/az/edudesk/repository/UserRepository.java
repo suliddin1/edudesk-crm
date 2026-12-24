@@ -9,6 +9,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -21,6 +23,43 @@ public final class UserRepository {
 
     public UserRepository(DatabaseManager databaseManager) {
         this.databaseManager = Objects.requireNonNull(databaseManager, "databaseManager must not be null");
+    }
+
+    public List<User> findAll() throws SQLException {
+        String sql = """
+                SELECT id, branch_id, full_name, email, phone, password_hash, role, is_active
+                FROM users
+                ORDER BY branch_id ASC, id ASC
+                """;
+        List<User> users = new ArrayList<>();
+        try (Connection conn = databaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                users.add(mapRow(rs));
+            }
+        }
+        return users;
+    }
+
+    public List<User> findByBranch(long branchId) throws SQLException {
+        String sql = """
+                SELECT id, branch_id, full_name, email, phone, password_hash, role, is_active
+                FROM users
+                WHERE branch_id = ?
+                ORDER BY id ASC
+                """;
+        List<User> users = new ArrayList<>();
+        try (Connection conn = databaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, branchId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    users.add(mapRow(rs));
+                }
+            }
+        }
+        return users;
     }
 
     public Optional<User> findByEmail(String email) throws SQLException {
@@ -81,6 +120,19 @@ public final class UserRepository {
                 }
             }
             throw new SQLException("Failed to retrieve generated user ID");
+        }
+    }
+
+    public boolean updateRoleAndStatus(long userId, long branchId, Role role, boolean active) throws SQLException {
+        Objects.requireNonNull(role, "role must not be null");
+        String sql = "UPDATE users SET branch_id = ?, role = ?, is_active = ? WHERE id = ?";
+        try (Connection conn = databaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, branchId);
+            ps.setString(2, role.name());
+            ps.setInt(3, active ? 1 : 0);
+            ps.setLong(4, userId);
+            return ps.executeUpdate() > 0;
         }
     }
 

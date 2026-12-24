@@ -33,7 +33,8 @@ public final class MigrationRunner {
             new Migration(1, "V1__core_schema.sql", "/db/migration/V1__core_schema.sql"),
             new Migration(2, "V2__operational_schema.sql", "/db/migration/V2__operational_schema.sql"),
             new Migration(3, "V3__expenses_schema.sql", "/db/migration/V3__expenses_schema.sql"),
-            new Migration(4, "V4__kindergarten_daily_reports.sql", "/db/migration/V4__kindergarten_daily_reports.sql")
+            new Migration(4, "V4__kindergarten_daily_reports.sql", "/db/migration/V4__kindergarten_daily_reports.sql"),
+            new Migration(5, "V5__audit_logs_schema.sql", "/db/migration/V5__audit_logs_schema.sql")
     );
 
     public record Migration(int version, String name, String resourcePath) {

@@ -22,7 +22,7 @@ class MigrationRunnerTest {
         DatabaseManager db = DatabaseManager.forFile(tempDir.resolve("migration_test.db"));
         MigrationRunner runner = new MigrationRunner(db);
 
-        assertEquals(4, runner.migrate());
+        assertEquals(5, runner.migrate());
         assertEquals(0, runner.migrate(), "Re-running migrations must be a no-op");
 
         Set<String> tables = new HashSet<>();
@@ -55,7 +55,8 @@ class MigrationRunnerTest {
                 "lead_activities",
                 "notifications",
                 "messages",
-                "kindergarten_daily_reports"
+                "kindergarten_daily_reports",
+                "audit_logs"
         )));
     }
 
