@@ -2,6 +2,11 @@ package az.edudesk.config;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,6 +42,22 @@ class BrandConfigTest {
         BrandConfig.override(custom);
         assertEquals("MyAcademy ERP", BrandConfig.get().getAppName());
         assertEquals("info@myacademy.az", BrandConfig.get().getSupportEmail());
+    }
+
+    @Test
+    void loadsPartialExternalBrandPropertiesWithSafeFallbacks(@TempDir Path tempDir) throws Exception {
+        Path propsFile = tempDir.resolve("brand.properties");
+        Files.writeString(propsFile, """
+                brand.appName=Zəfər Tədris Mərkəzi
+                brand.primaryColorHex=#0F766E
+                brand.supportEmail=info@zeferkurs.az
+                """, StandardCharsets.UTF_8);
+
+        BrandConfig loaded = BrandConfig.loadFromFile(propsFile);
+        assertEquals("Zəfər Tədris Mərkəzi", loaded.getAppName());
+        assertEquals("#0F766E", loaded.getPrimaryColorHex());
+        assertEquals("info@zeferkurs.az", loaded.getSupportEmail());
+        assertEquals("AZN", loaded.getCurrencyCode(), "Unset keys should fall back to defaults");
     }
 
     @Test

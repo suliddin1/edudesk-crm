@@ -1,0 +1,13 @@
+# EduDesk CRM — Zero-Code Rebranding Template
+# Copy this file to ./brand.properties (project root) or pass -Dedudesk.brand.file=/path/to/brand.properties
+# All values are UTF-8 encoded. Any omitted key automatically falls back to BrandConfig defaults.
+
+brand.appName=Mənim Tədris Mərkəzim CRM
+brand.tagline=Kurs, Hazırlıq və Bağça İdarəetmə Platforması
+brand.version=1.0.0
+brand.currencyCode=AZN
+brand.currencySymbol=₼
+brand.primaryColorHex=#2563EB
+brand.accentColorHex=#0EA5E9
+brand.supportEmail=info@menimkursum.az
+brand.supportPhone=+994 50 123 45 67

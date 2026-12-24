@@ -92,6 +92,7 @@ public class EduDeskApp extends Application {
     @Override
     public void start(Stage primaryStage) {
         this.primaryStage = primaryStage;
+        BrandConfig.loadExternalOverridesIfPresent();
         initializeBackend();
 
         primaryStage.setTitle(BrandConfig.get().getAppName() + " — " + BrandConfig.get().getTagline());
