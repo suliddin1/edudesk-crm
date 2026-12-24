@@ -8,6 +8,7 @@ import az.edudesk.model.User;
 import az.edudesk.security.SessionManager;
 import az.edudesk.service.AcademicService;
 import az.edudesk.service.AttendanceService;
+import az.edudesk.service.AuditAndAdminService;
 import az.edudesk.service.BranchService;
 import az.edudesk.service.CrmConversionService;
 import az.edudesk.service.DashboardService;
@@ -72,6 +73,7 @@ public class MainShell extends BorderPane {
     private final MessagingService messagingService;
     private final KindergartenReportService kindergartenReportService;
     private final ExecutiveAnalyticsService executiveAnalyticsService;
+    private final AuditAndAdminService auditAndAdminService;
     private final Runnable onLogout;
     private final Map<NavItem, Button> navButtons = new EnumMap<>(NavItem.class);
     private final Label brandTitle = new Label();
@@ -105,6 +107,7 @@ public class MainShell extends BorderPane {
             MessagingService messagingService,
             KindergartenReportService kindergartenReportService,
             ExecutiveAnalyticsService executiveAnalyticsService,
+            AuditAndAdminService auditAndAdminService,
             Runnable onLogout
     ) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager must not be null");
@@ -128,6 +131,7 @@ public class MainShell extends BorderPane {
         this.messagingService = Objects.requireNonNull(messagingService, "messagingService must not be null");
         this.kindergartenReportService = Objects.requireNonNull(kindergartenReportService, "kindergartenReportService must not be null");
         this.executiveAnalyticsService = Objects.requireNonNull(executiveAnalyticsService, "executiveAnalyticsService must not be null");
+        this.auditAndAdminService = Objects.requireNonNull(auditAndAdminService, "auditAndAdminService must not be null");
         this.onLogout = Objects.requireNonNull(onLogout, "onLogout must not be null");
 
         setLeft(buildSidebar());
@@ -214,6 +218,8 @@ public class MainShell extends BorderPane {
             if (selected != null && selected.id() != sessionManager.getActiveBranchId()) {
                 try {
                     branchService.switchActiveBranch(selected.id());
+                    auditAndAdminService.logAction("BRANCH_SWITCHED", "BRANCH", String.valueOf(selected.id()),
+                            "Switched active workspace to " + selected.name());
                     selectModule(activeItem);
                 } catch (Exception ignored) {
                     reloadBranches();
@@ -313,7 +319,7 @@ public class MainShell extends BorderPane {
             return new AnalyticsAndReportsView(executiveAnalyticsService);
         }
         if (item == NavItem.SETTINGS) {
-            return new SettingsView(branchService, () -> {
+            return new SettingsView(branchService, auditAndAdminService, () -> {
                 brandTitle.setText(BrandConfig.get().getAppName());
                 reloadBranches();
             });
